@@ -19,10 +19,12 @@
     </properties>
 
     <dependencies>
+        <!-- JPA / Hibernate za delo z bazo -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
+        <!-- Spring Web za REST API (kontroler) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -42,6 +44,13 @@
             <version>2.5.0</version>
         </dependency>
 
+        <!-- BCrypt za zgoščevanje gesel (samo knjižnica za kodiranje, brez celotnega Spring Security) -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+
+        <!-- knjižnice za teste -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

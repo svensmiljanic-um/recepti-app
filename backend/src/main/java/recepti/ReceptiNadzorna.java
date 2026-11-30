@@ -1,4 +1,4 @@
-package si.student.recepti;
+package recepti;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;

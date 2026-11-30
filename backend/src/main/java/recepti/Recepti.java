@@ -1,4 +1,4 @@
-package si.student.recepti;
+package recepti;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
