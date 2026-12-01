@@ -78,6 +78,13 @@ public class ReceptiNadzorna {
         return shrambaReceptov.najdiPoKategorijiInIskanju(kategorija, iskanje, strani);
     }
 
+    // vrne največ 10 receptov z vsaj enim všečkom, urejenih po priljubljenosti
+    @Operation(summary = "Vrne lestvico 10 najbolj všečkanih receptov")
+    @GetMapping("/top-vseckani")
+    public List<Recepti> pridobiTopVseckane() {
+        return shrambaReceptov.najdiNajboljVseckane(PageRequest.of(0, 10));
+    }
+
     // prebere točno določeno vrstico
     @Operation(summary = "Vrne en recept")
     @GetMapping("/{id}")
