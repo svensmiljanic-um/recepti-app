@@ -23,9 +23,12 @@ public class ReceptiNadzorna {
     private static final String BREZ_KATEGORIJE = "Brez kategorije";
 
     private final ReceptiRepository shrambaReceptov;
+    private final PrijavaStoritev prijavaStoritev; // za preverjanje, ali je uporabnik prijavljen
 
-    public ReceptiNadzorna(ReceptiRepository shrambaReceptov) {
+    public ReceptiNadzorna(ReceptiRepository shrambaReceptov,
+                           PrijavaStoritev prijavaStoritev) {
         this.shrambaReceptov = shrambaReceptov;
+        this.prijavaStoritev = prijavaStoritev;
     }
 
     // prebere vse vrstice iz tabele
@@ -90,11 +93,17 @@ public class ReceptiNadzorna {
         return new ResponseEntity<>(recept,HttpStatus.OK);
     }
 
-    @Operation(summary = "Doda nov recept")
+    @Operation(summary = "Doda nov recept (samo prijavljen uporabnik, sicer 401)")
     @PostMapping
-    public Recepti dodajRecept(@RequestBody Recepti recept) {
+    public ResponseEntity<Recepti> dodajRecept(
+            @RequestHeader(value = "Authorization", required = false) String glava,
+            @RequestBody Recepti recept) {
+        // recept lahko doda samo prijavljen uporabnik, gost dobi 401
+        if (prijavaStoritev.najdiPrijavljenega(glava) == null) {
+            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+        }
         recept.setKategorija(preveriKategorijo(recept.getKategorija())); // privzeta kategorija, če je ni
-        return shrambaReceptov.save(recept); // save() vstavi novo vrstico, ID dodeli baza
+        return new ResponseEntity<>(shrambaReceptov.save(recept), HttpStatus.OK); // save() vstavi novo vrstico
     }
 
     @Operation(summary = "Posodobi obstoječi recept")

@@ -3,6 +3,7 @@ import axios from 'axios';
 import './App.css';
 
 const API_URL = 'http://localhost:8080/api/recepti';
+const AUTH_URL = 'http://localhost:8080/api/auth';
 const VELIKOST_STRANI = 3; // število receptov na eni strani
 
 // besedilo sestavin razdeli na posamezne sestavine: po novih vrsticah, podpičjih in vejicah
@@ -37,6 +38,22 @@ function App() {
     const [napakaVseck, setNapakaVseck] = useState(false);
     const [odprtId, setOdprtId] = useState(null); // id recepta, ki je odprt v oknu (null = okno je zaprto)
 
+    // prijava: žeton shranimo v brskalnik, da uporabnik ostane prijavljen tudi po osvežitvi strani
+    const [zeton, setZeton] = useState(() => {
+        try {
+            return localStorage.getItem('zeton');
+        } catch {
+            return null;
+        }
+    });
+    const [uporabnik, setUporabnik] = useState(null); // prijavljen uporabnik (null = gost)
+    const [avtNacin, setAvtNacin] = useState(null); // 'prijava', 'registracija' ali null (okno je zaprto)
+    const [avtIme, setAvtIme] = useState(''); // uporabniško ime v obrazcu
+    const [avtGeslo, setAvtGeslo] = useState(''); // geslo v obrazcu
+    const [avtGeslo2, setAvtGeslo2] = useState(''); // ponovljeno geslo (samo pri registraciji)
+    const [avtNapaka, setAvtNapaka] = useState(''); // sporočilo o napaki v oknu za prijavo
+    const [avtSporocilo, setAvtSporocilo] = useState(''); // sporočilo o uspehu (po registraciji)
+
     const [formData, setFormData] = useState({ //vrednosti polj v obrazcu
         ime: '',
         opis: '',
@@ -55,11 +72,36 @@ function App() {
         localStorage.setItem('vseckani', JSON.stringify(vseckani));
     }, [vseckani]);
 
+    // pozabi prijavo: izbriše žeton iz brskalnika in prijavljenega uporabnika
+    const pocistiPrijavo = () => {
+        localStorage.removeItem('zeton');
+        delete axios.defaults.headers.common['Authorization'];
+        setZeton(null);
+        setUporabnik(null);
+    };
+
+    // če imamo žeton (npr. po osvežitvi strani), ga pošiljamo z vsako zahtevo in preverimo, kdo je prijavljen
+    useEffect(() => {
+        if (!zeton) {
+            return;
+        }
+        axios.defaults.headers.common['Authorization'] = `Bearer ${zeton}`;
+        axios.get(`${AUTH_URL}/jaz`)
+            .then((response) => setUporabnik(response.data))
+            .catch((error) => {
+                // žeton ni več veljaven (npr. po ponovnem zagonu zaledja)
+                if (error.response && error.response.status === 401) {
+                    pocistiPrijavo();
+                }
+            });
+    }, [zeton]);
+
     // okno z receptom zapremo s tipko Escape
     useEffect(() => {
         const handleKeyDown = (e) => {
             if (e.key === 'Escape') {
                 setOdprtId(null);
+                setAvtNacin(null);
             }
         };
         window.addEventListener('keydown', handleKeyDown);
@@ -134,6 +176,10 @@ function App() {
 
         } catch (error) {
             console.error('Napaka pri shranjevanju recepta:', error);
+            // seja je potekla (npr. restart backenda): uporabnika odjavimo
+            if (error.response && error.response.status === 401) {
+                pocistiPrijavo();
+            }
         }
     };
 
@@ -167,6 +213,83 @@ function App() {
         }
     };
 
+    // odpre okno za prijavo ali registracijo
+    const handleOdpriAvt = (nacin) => {
+        setAvtIme('');
+        setAvtGeslo('');
+        setAvtGeslo2('');
+        setAvtNapaka('');
+        setAvtSporocilo('');
+        setAvtNacin(nacin);
+    };
+
+    // pošlje obrazec za prijavo ali registracijo
+    const handleAvtSubmit = async (e) => {
+        e.preventDefault();
+        setAvtNapaka('');
+        setAvtSporocilo('');
+
+        // vnos preverimo, še preden pošljemo zahtevo
+        if (avtIme.trim() === '') {
+            setAvtNapaka('Uporabniško ime je obvezno.');
+            return;
+        }
+        if (avtGeslo === '') {
+            setAvtNapaka('Geslo je obvezno.');
+            return;
+        }
+        if (avtNacin === 'registracija') {
+            if (avtGeslo.length < 6) {
+                setAvtNapaka('Geslo mora imeti vsaj 6 znakov.');
+                return;
+            }
+            if (avtGeslo !== avtGeslo2) {
+                setAvtNapaka('Gesli se ne ujemata.');
+                return;
+            }
+        }
+
+        try {
+            const podatki = { uporabniskoIme: avtIme, geslo: avtGeslo };
+
+            if (avtNacin === 'registracija') {
+                await axios.post(`${AUTH_URL}/registracija`, podatki);
+                // po uspešni registraciji uporabnika pošljemo na prijavo
+                setAvtNacin('prijava');
+                setAvtGeslo('');
+                setAvtGeslo2('');
+                setAvtSporocilo('Registracija je uspešna. Zdaj se lahko prijaviš.');
+            } else {
+                const response = await axios.post(`${AUTH_URL}/prijava`, podatki);
+                localStorage.setItem('zeton', response.data.zeton);
+                setZeton(response.data.zeton);
+                setUporabnik({ uporabniskoIme: response.data.uporabniskoIme, vloga: response.data.vloga });
+                setAvtNacin(null); // okno zapremo
+            }
+        } catch (error) {
+            // sporočilo, ki ga pošlje zaledje (npr. napačno geslo); če ga ni, strežnik ni dosegljiv
+            if (error.response && error.response.data && error.response.data.sporocilo) {
+                setAvtNapaka(error.response.data.sporocilo);
+            } else {
+                setAvtNapaka('Strežnik ni dosegljiv. Poskusi znova.');
+            }
+        }
+    };
+
+    const handleOdjava = async () => {
+        try {
+            await axios.post(`${AUTH_URL}/odjava`);
+        } catch (error) {
+            console.error('Napaka pri odjavi:', error);
+        }
+        pocistiPrijavo(); // odjavimo se v brskalniku v vsakem primeru
+    };
+
+    // odpre okno z receptom
+    const handleOpen = (id) => {
+        setOdprtId(id);
+    };
+
     const handleLike = async (recipe) => {
         const jeVseckan = vseckani.includes(recipe.id);
         try {
@@ -192,104 +315,129 @@ function App() {
     return (
         <div className="app-container">
             <header className="app-header">
+                {/* prijava, registracija in odjava */}
+                <div className="auth-bar">
+                    {uporabnik ? (
+                        <>
+                            <span className="auth-user">
+                                Prijavljen kot <strong>{uporabnik.uporabniskoIme}</strong> ({uporabnik.vloga === 'ADMINISTRATOR' ? 'administrator' : 'uporabnik'})
+                            </span>
+                            <button onClick={handleOdjava} className="btn-secondary">Odjava</button>
+                        </>
+                    ) : (
+                        <>
+                            <span className="auth-user">Nisi prijavljen (gost)</span>
+                            <button onClick={() => handleOdpriAvt('prijava')} className="btn-primary">Prijava</button>
+                            <button onClick={() => handleOdpriAvt('registracija')} className="btn-secondary">Registracija</button>
+                        </>
+                    )}
+                </div>
                 <h1 className="app-title">Aplikacija z recepti</h1>
             </header>
 
-            {/* Obrazec */}
-            <div className="card-form">
-                <h2 className="section-title">{editingId ? 'Uredi recept' : 'Dodaj nov recept'}</h2>
-                <form onSubmit={handleSubmit} className="recipe-form">
-                    <div className="input-group">
-                        <label>Naziv jedi</label>
-                        <input
-                            type="text"
-                            name="ime"
-                            value={formData.ime}
-                            onChange={handleChange}
-                            required
-                            maxLength={255}
-                            className="form-input"
-                        />
-                    </div>
-
-                    <div className="input-group">
-                        <label>Opis</label>
-                        <textarea
-                            name="opis"
-                            value={formData.opis}
-                            onChange={handleChange}
-                            maxLength={255}
-                            className="form-textarea short-textarea"
-                        />
-                    </div>
-
-                    <div className="form-row">
-                        <div className="input-group flex-1">
-                            <label>Sestavine</label>
-                            <textarea
-                                name="sestavine"
-                                value={formData.sestavine}
+            {/* Obrazec: samo za prijavljene, gost vidi sporočilo */}
+            {!uporabnik && (
+                <div className="card-form">
+                    <h2 className="section-title">Dodaj nov recept</h2>
+                    <p className="detail-text">Za dodajanje receptov se prijavi.</p>
+                </div>
+            )}
+            {uporabnik && (
+                <div className="card-form">
+                    <h2 className="section-title">{editingId ? 'Uredi recept' : 'Dodaj nov recept'}</h2>
+                    <form onSubmit={handleSubmit} className="recipe-form">
+                        <div className="input-group">
+                            <label>Naziv jedi</label>
+                            <input
+                                type="text"
+                                name="ime"
+                                value={formData.ime}
                                 onChange={handleChange}
-                                placeholder="Vsako sestavino loči z vejico ali jo napiši v novo vrstico"
-                                maxLength={2000}
-                                className="form-textarea medium-textarea"
+                                required
+                                maxLength={255}
+                                className="form-input"
                             />
                         </div>
-                        <div className="input-group flex-1">
-                            <label>Postopek priprave</label>
+
+                        <div className="input-group">
+                            <label>Opis</label>
                             <textarea
-                                name="navodila"
-                                value={formData.navodila}
+                                name="opis"
+                                value={formData.opis}
                                 onChange={handleChange}
-                                maxLength={5000}
-                                className="form-textarea medium-textarea"
+                                maxLength={255}
+                                className="form-textarea short-textarea"
                             />
                         </div>
-                    </div>
 
-                    <div className="input-group">
-                        <label>Čas priprave (v minutah)</label>
-                        <input
-                            type="number"
-                            name="cas_priprave"
-                            value={formData.cas_priprave}
-                            onChange={handleChange}
-                            className="form-input narrow-input"
-                        />
-                    </div>
+                        <div className="form-row">
+                            <div className="input-group flex-1">
+                                <label>Sestavine</label>
+                                <textarea
+                                    name="sestavine"
+                                    value={formData.sestavine}
+                                    onChange={handleChange}
+                                    placeholder="Vsako sestavino loči z vejico ali jo napiši v novo vrstico"
+                                    maxLength={2000}
+                                    className="form-textarea medium-textarea"
+                                />
+                            </div>
+                            <div className="input-group flex-1">
+                                <label>Postopek priprave</label>
+                                <textarea
+                                    name="navodila"
+                                    value={formData.navodila}
+                                    onChange={handleChange}
+                                    maxLength={5000}
+                                    className="form-textarea medium-textarea"
+                                />
+                            </div>
+                        </div>
 
-                    <div className="input-group">
-                        <label>Kategorija</label>
-                        <select
-                            name="kategorija"
-                            value={formData.kategorija}
-                            onChange={handleChange}
-                            className="form-input narrow-input"
-                        >
-                            <option value="">Brez kategorije</option>
-                            {kategorije.map((k) => (
-                                <option key={k} value={k}>{k}</option>
-                            ))}
-                        </select>
-                        {napakaKategorije && (
-                            <span className="warning-text">
+                        <div className="input-group">
+                            <label>Čas priprave (v minutah)</label>
+                            <input
+                                type="number"
+                                name="cas_priprave"
+                                value={formData.cas_priprave}
+                                onChange={handleChange}
+                                className="form-input narrow-input"
+                            />
+                        </div>
+
+                        <div className="input-group">
+                            <label>Kategorija</label>
+                            <select
+                                name="kategorija"
+                                value={formData.kategorija}
+                                onChange={handleChange}
+                                className="form-input narrow-input"
+                            >
+                                <option value="">Brez kategorije</option>
+                                {kategorije.map((k) => (
+                                    <option key={k} value={k}>{k}</option>
+                                ))}
+                            </select>
+                            {napakaKategorije && (
+                                <span className="warning-text">
                                 Kategorij ni mogoče naložiti. Recept bo shranjen brez kategorije.
                             </span>
-                        )}
-                    </div>
+                            )}
+                        </div>
 
-                    <div className="button-container">
-                        <button type="submit" className="btn-primary">
-                            {editingId ? 'Shrani spremembe' : 'Dodaj recept'}
-                        </button>
-                        {editingId && (
-                            <button type="button" onClick={handleCancelEdit} className="btn-secondary">
-                                Prekliči
+                        <div className="button-container">
+                            <button type="submit" className="btn-primary">
+                                {editingId ? 'Shrani spremembe' : 'Dodaj recept'}
                             </button>
-                        )}
-                    </div>
-                </form>
-            </div>
+                            {editingId && (
+                                <button type="button" onClick={handleCancelEdit} className="btn-secondary">
+                                    Prekliči
+                                </button>
+                            )}
+                        </div>
+                    </form>
+                </div>
+            )}
 
             {/* Seznam receptov */}
             <h2 className="section-title">Seznam receptov ({skupajRecepti})</h2>
@@ -345,7 +493,7 @@ function App() {
                     {recipes.map((recipe) => (
                         <div key={recipe.id} className="recipe-card">
                             {/* klik na ta del kartice odpre okno s celotnim receptom */}
-                            <div className="card-click" onClick={() => setOdprtId(recipe.id)}>
+                            <div className="card-click" onClick={() => handleOpen(recipe.id)}>
                                 <div className="card-header">
                                     <h3 className="recipe-title">{recipe.ime}</h3>
                                     <div className="card-badges">
@@ -439,6 +587,70 @@ function App() {
                                 <p className="detail-text">{odprtRecept.navodila}</p>
                             </div>
                         )}
+                    </div>
+                </div>
+            )}
+
+            {/* Okno za prijavo in registracijo */}
+            {avtNacin && (
+                <div className="modal-overlay" onClick={() => setAvtNacin(null)}>
+                    <div className="modal auth-modal" onClick={(e) => e.stopPropagation()}>
+                        <button onClick={() => setAvtNacin(null)} className="modal-close">
+                            Zapri
+                        </button>
+
+                        <h2 className="modal-title">{avtNacin === 'prijava' ? 'Prijava' : 'Registracija'}</h2>
+
+                        <form onSubmit={handleAvtSubmit} className="auth-form">
+                            <div className="input-group">
+                                <label>Uporabniško ime</label>
+                                <input
+                                    type="text"
+                                    value={avtIme}
+                                    onChange={(e) => setAvtIme(e.target.value)}
+                                    maxLength={30}
+                                    className="form-input"
+                                />
+                            </div>
+                            <div className="input-group">
+                                <label>Geslo</label>
+                                <input
+                                    type="password"
+                                    value={avtGeslo}
+                                    onChange={(e) => setAvtGeslo(e.target.value)}
+                                    maxLength={72}
+                                    className="form-input"
+                                />
+                            </div>
+                            {avtNacin === 'registracija' && (
+                                <div className="input-group">
+                                    <label>Ponovi geslo</label>
+                                    <input
+                                        type="password"
+                                        value={avtGeslo2}
+                                        onChange={(e) => setAvtGeslo2(e.target.value)}
+                                        maxLength={72}
+                                        className="form-input"
+                                    />
+                                </div>
+                            )}
+
+                            {avtSporocilo && <span className="success-text">{avtSporocilo}</span>}
+                            {avtNapaka && <span className="warning-text">{avtNapaka}</span>}
+
+                            <div className="button-container">
+                                <button type="submit" className="btn-primary">
+                                    {avtNacin === 'prijava' ? 'Prijava' : 'Registriraj se'}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleOdpriAvt(avtNacin === 'prijava' ? 'registracija' : 'prijava')}
+                                    className="btn-secondary"
+                                >
+                                    {avtNacin === 'prijava' ? 'Nimam računa' : 'Že imam račun'}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

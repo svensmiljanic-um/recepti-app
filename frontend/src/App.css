@@ -225,6 +225,35 @@ body {
   cursor: pointer;
 }
 
+.auth-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.auth-user {
+  font-size: 14px;
+}
+
+.auth-modal {
+  max-width: 380px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.success-text {
+  color: #2e8b57;
+  font-size: 13px;
+}
+
 .modal-title {
   margin: 0 70px 10px 0;
   font-size: 24px;
@@ -232,6 +261,49 @@ body {
 
 .modal-badges {
   margin-bottom: 14px;
+}
+
+.comment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.comment {
+  background-color: #f5f5f5;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.comment-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.comment-time {
+  color: #777777;
+}
+
+.comment-empty {
+  color: #888888;
+  font-size: 14px;
+  margin: 6px 0 0 0;
+}
+
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.comment-counter {
+  align-self: flex-end;
+  font-size: 12px;
+  color: #777777;
 }
 
 .modal-block {

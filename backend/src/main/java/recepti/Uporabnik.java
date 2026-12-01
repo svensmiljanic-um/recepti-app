@@ -1,4 +1,4 @@
-package prijava;
+package recepti;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -1,4 +1,4 @@
-package prijava;
+package recepti;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
