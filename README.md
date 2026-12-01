@@ -65,6 +65,7 @@ Aplikacija je spletna in namenjena objavi besedilnih receptov. Slik, videoposnet
 
 - [Primeri uporabe](docs/PrimeriUporabe.md)
 - [Uporabniške zgodbe in sprejemni kriteriji](docs/user-stories.md)
+- [Uporabniške zgodbe v2](docs/user-stories_v2.md)
 ---
 
 

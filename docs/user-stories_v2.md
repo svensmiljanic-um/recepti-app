@@ -12,6 +12,10 @@
 
 **Odgovorni član:** Žak Lipič
 
+**Ocenjena zahtevnost naloge:** Srednja (backend in frontend)
+
+**Povezava do GitHub issue:** [US-05: Lestvica najbolj všečkanih receptov](https://github.com/svensmiljanic-um/recepti-app/issues/14)
+
 **Zgodba:** Kot uporabnik želim na domači strani videti lestvico najbolj všečkanih receptov, da lahko hitro odkrijem recepte, ki so všeč drugim uporabnikom.
 
 **Sprejemni kriteriji:**
