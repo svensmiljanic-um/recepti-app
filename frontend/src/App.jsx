@@ -17,6 +17,9 @@ function razdeliSestavine(besedilo) {
 
 function App() {
     const [recipes, setRecipes] = useState([]); // recepti na trenutni strani
+    const [topRecipes, setTopRecipes] = useState([]); // lestvica najbolj všečkanih receptov
+    const [topLoading, setTopLoading] = useState(true);
+    const [topError, setTopError] = useState(false);
     const [editingId, setEditingId] = useState(null); // id, ki ga urejamo
 
     const [iskanje, setIskanje] = useState(''); // besedilo v iskalnem polju
@@ -133,6 +136,14 @@ function App() {
             console.error('Napaka pri pridobivanju receptov:', error);
         }
     };
+
+    // najbolj všečkane recepte naložimo ločeno od paginiranega seznama
+    useEffect(() => {
+        axios.get(`${API_URL}/top-vseckani`)
+            .then((response) => setTopRecipes(response.data))
+            .catch(() => setTopError(true))
+            .finally(() => setTopLoading(false));
+    }, []);
 
     // posodobi ustrezno vrednost
     const handleChange = (e) => {
@@ -297,6 +308,9 @@ function App() {
                 ? await axios.delete(`${API_URL}/${recipe.id}/vseck`)
                 : await axios.post(`${API_URL}/${recipe.id}/vseck`);
             setRecipes((prejsnji) => prejsnji.map((r) => (r.id === recipe.id ? response.data : r)));
+            axios.get(`${API_URL}/top-vseckani`)
+                .then((topResponse) => setTopRecipes(topResponse.data))
+                .catch(() => setTopError(true));
             setVseckani((prejsnji) => jeVseckan ? prejsnji.filter((id) => id !== recipe.id) : [...prejsnji, recipe.id]);
             setNapakaVseck(false);
         } catch {
@@ -310,7 +324,7 @@ function App() {
     };
 
     // recept, ki je odprt v oknu
-    const odprtRecept = recipes.find((r) => r.id === odprtId);
+    const odprtRecept = recipes.find((r) => r.id === odprtId) || topRecipes.find((r) => r.id === odprtId);
 
     return (
         <div className="app-container">
@@ -334,6 +348,28 @@ function App() {
                 </div>
                 <h1 className="app-title">Aplikacija z recepti</h1>
             </header>
+
+            <section className="top-recipes" aria-labelledby="top-recipes-title">
+                <h2 id="top-recipes-title" className="section-title">Top 10 najbolj všečkanih receptov</h2>
+                {topLoading ? (
+                    <p className="empty-state">Lestvica se nalaga …</p>
+                ) : topError ? (
+                    <p className="warning-text" role="alert">Lestvice trenutno ni mogoče naložiti.</p>
+                ) : topRecipes.length === 0 ? (
+                    <p className="empty-state">Lestvica še ni na voljo.</p>
+                ) : (
+                    <ol className="top-recipes-list">
+                        {topRecipes.map((recipe) => (
+                            <li key={recipe.id} className="top-recipe-item">
+                                <button type="button" className="top-recipe-link" onClick={() => handleOpen(recipe.id)}>
+                                    <span>{recipe.ime}</span>
+                                    <span className="top-recipe-likes">{recipe.vseckov} všečkov</span>
+                                </button>
+                            </li>
+                        ))}
+                    </ol>
+                )}
+            </section>
 
             {/* Obrazec: samo za prijavljene, gost vidi sporočilo */}
             {!uporabnik && (

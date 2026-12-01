@@ -37,6 +37,46 @@ body {
   font-size: 20px;
 }
 
+.top-recipes {
+  background-color: #ffffff;
+  border: 1px solid #dddddd;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 30px;
+}
+
+.top-recipes-list {
+  margin: 0;
+  padding-left: 28px;
+}
+
+.top-recipe-item {
+  padding: 4px 0;
+}
+
+.top-recipe-link {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 8px 4px;
+  border: 0;
+  background: transparent;
+  color: #2563eb;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.top-recipe-link:hover {
+  text-decoration: underline;
+}
+
+.top-recipe-likes {
+  color: #555555;
+  white-space: nowrap;
+}
+
 /* Obrazec in vnosna polja */
 .recipe-form {
   display: flex;
