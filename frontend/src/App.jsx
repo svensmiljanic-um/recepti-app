@@ -5,6 +5,7 @@ import './App.css';
 const API_URL = 'http://localhost:8080/api/recepti';
 const AUTH_URL = 'http://localhost:8080/api/auth';
 const VELIKOST_STRANI = 3; // število receptov na eni strani
+const MAX_KOMENTAR = 500;
 
 // besedilo sestavin razdeli na posamezne sestavine: po novih vrsticah, podpičjih in vejicah
 // vejica med dvema številkama (npr. 1,5 dl) ostane, ker je decimalna vejica
@@ -40,6 +41,12 @@ function App() {
     });
     const [napakaVseck, setNapakaVseck] = useState(false);
     const [odprtId, setOdprtId] = useState(null); // id recepta, ki je odprt v oknu (null = okno je zaprto)
+
+    const [komentarji, setKomentarji] = useState([]);
+    const [komentarBesedilo, setKomentarBesedilo] = useState('');
+    const [komentarNapaka, setKomentarNapaka] = useState('');
+    const [komentarjiNapaka, setKomentarjiNapaka] = useState('');
+    const [obvestilo, setObvestilo] = useState(null);
 
     // prijava: žeton shranimo v brskalnik, da uporabnik ostane prijavljen tudi po osvežitvi strani
     const [zeton, setZeton] = useState(() => {
@@ -208,10 +215,19 @@ function App() {
         });
     };
 
+    const osveziTop = () => {
+        axios.get(`${API_URL}/top-vseckani`)
+            .then((response) => setTopRecipes(response.data))
+            .catch(() => setTopError(true));
+    };
+
     const handleDelete = async (id) => {
         if (window.confirm('Res želiš izbrisati ta recept?')) {
+            setObvestilo(null);
             try {
                 await axios.delete(`${API_URL}/${id}`);
+                setObvestilo({ vrsta: 'uspeh', besedilo: 'Recept je izbrisan.' });
+                osveziTop();
                 // če smo izbrisali zadnji recept na strani, gremo nazaj na prejšnjo stran
                 if (recipes.length === 1 && stran > 0) {
                     setStran(stran - 1);
@@ -220,6 +236,19 @@ function App() {
                 }
             } catch (error) {
                 console.error('Napaka pri brisanju recepta:', error);
+                const status = error.response && error.response.status;
+                if (status === 401) {
+                    pocistiPrijavo();
+                    setObvestilo({ vrsta: 'napaka', besedilo: 'Seja je potekla. Prijavi se znova.' });
+                } else if (status === 403) {
+                    setObvestilo({ vrsta: 'napaka', besedilo: 'Nimaš pravic za brisanje receptov.' });
+                } else if (status === 404) {
+                    setObvestilo({ vrsta: 'napaka', besedilo: 'Recept je že izbrisan.' });
+                    fetchRecipes();
+                    osveziTop();
+                } else {
+                    setObvestilo({ vrsta: 'napaka', besedilo: 'Recepta ni bilo mogoče izbrisati.' });
+                }
             }
         }
     };
@@ -296,9 +325,94 @@ function App() {
         pocistiPrijavo(); // odjavimo se v brskalniku v vsakem primeru
     };
 
+    const fetchKomentarji = async (id) => {
+        try {
+            const response = await axios.get(`${API_URL}/${id}/komentarji`);
+            setKomentarji(response.data);
+            setKomentarjiNapaka('');
+        } catch (error) {
+            setKomentarji([]);
+            if (error.response && error.response.status === 404) {
+                setKomentarjiNapaka('Recept ne obstaja več.');
+            } else {
+                setKomentarjiNapaka('Komentarjev ni mogoče naložiti.');
+            }
+        }
+    };
+
     // odpre okno z receptom
     const handleOpen = (id) => {
         setOdprtId(id);
+        setObvestilo(null);
+        setKomentarji([]);
+        setKomentarBesedilo('');
+        setKomentarNapaka('');
+        setKomentarjiNapaka('');
+        fetchKomentarji(id);
+    };
+
+    const handleKomentarSubmit = async (e) => {
+        e.preventDefault();
+        setKomentarNapaka('');
+        const besedilo = komentarBesedilo.trim();
+
+        if (besedilo === '') {
+            setKomentarNapaka('Komentar ne sme biti prazen.');
+            return;
+        }
+        if (besedilo.length > MAX_KOMENTAR) {
+            setKomentarNapaka(`Komentar je predolg (največ ${MAX_KOMENTAR} znakov).`);
+            return;
+        }
+
+        try {
+            await axios.post(`${API_URL}/${odprtId}/komentarji`, { besedilo });
+            setKomentarBesedilo('');
+            fetchKomentarji(odprtId);
+        } catch (error) {
+            const status = error.response && error.response.status;
+            if (status === 401) {
+                pocistiPrijavo();
+                setKomentarNapaka('Seja je potekla. Prijavi se znova.');
+            } else if (status === 404) {
+                setObvestilo({ vrsta: 'napaka', besedilo: 'Recept ne obstaja več.' });
+                setOdprtId(null);
+                fetchRecipes();
+                osveziTop();
+            } else if (status === 400 && error.response.data && error.response.data.sporocilo) {
+                setKomentarNapaka(error.response.data.sporocilo);
+            } else {
+                setKomentarNapaka('Komentarja ni bilo mogoče shraniti.');
+            }
+        }
+    };
+
+    const handleKomentarPrekini = () => {
+        setKomentarBesedilo('');
+        setKomentarNapaka('');
+    };
+
+    const handleDeleteKomentar = async (komentarId) => {
+        if (!window.confirm('Res želiš izbrisati ta komentar?')) {
+            return;
+        }
+        try {
+            await axios.delete(`${API_URL}/${odprtId}/komentarji/${komentarId}`);
+            await fetchKomentarji(odprtId);
+        } catch (error) {
+            const status = error.response && error.response.status;
+            if (status === 401) {
+                pocistiPrijavo();
+                setKomentarjiNapaka('Seja je potekla. Prijavi se znova.');
+            } else if (status === 403) {
+                setKomentarjiNapaka('Nimaš pravic za brisanje komentarjev.');
+            } else if (status === 404) {
+                await fetchKomentarji(odprtId);
+                setKomentarjiNapaka('Komentar je že izbrisan.');
+            } else {
+                setKomentarjiNapaka('Komentarja ni bilo mogoče izbrisati.');
+            }
+        }
     };
 
     const handleLike = async (recipe) => {
@@ -322,6 +436,8 @@ function App() {
         setEditingId(null);
         setFormData({ ime: '', opis: '', sestavine: '', navodila: '', cas_priprave: '', kategorija: '' });
     };
+
+    const jeAdmin = uporabnik !== null && uporabnik.vloga === 'ADMINISTRATOR';
 
     // recept, ki je odprt v oknu
     const odprtRecept = recipes.find((r) => r.id === odprtId) || topRecipes.find((r) => r.id === odprtId);
@@ -514,6 +630,12 @@ function App() {
                 </p>
             )}
 
+            {obvestilo && (
+                <p className={obvestilo.vrsta === 'uspeh' ? 'success-text' : 'warning-text'} role="alert">
+                    {obvestilo.besedilo}
+                </p>
+            )}
+
             {recipes.length === 0 ? (
                 <p className="empty-state">
                     {filterKategorija
@@ -556,9 +678,11 @@ function App() {
                                 <button onClick={() => handleEdit(recipe)} className="btn-edit">
                                     Uredi
                                 </button>
-                                <button onClick={() => handleDelete(recipe.id)} className="btn-delete">
-                                    Izbriši
-                                </button>
+                                {jeAdmin && (
+                                    <button onClick={() => handleDelete(recipe.id)} className="btn-delete">
+                                        Izbriši
+                                    </button>
+                                )}
                             </div>
                         </div>
                     ))}
@@ -623,6 +747,58 @@ function App() {
                                 <p className="detail-text">{odprtRecept.navodila}</p>
                             </div>
                         )}
+
+                        <div className="detail-block modal-block">
+                            <strong>Komentarji ({komentarji.length}):</strong>
+
+                            {uporabnik ? (
+                                <form onSubmit={handleKomentarSubmit} className="comment-form">
+                                    <textarea
+                                        value={komentarBesedilo}
+                                        onChange={(e) => setKomentarBesedilo(e.target.value)}
+                                        placeholder="Napiši komentar ..."
+                                        className="form-textarea short-textarea"
+                                    />
+                                    <span className={komentarBesedilo.length > MAX_KOMENTAR ? 'comment-counter warning-text' : 'comment-counter'}>
+                                        {komentarBesedilo.length} / {MAX_KOMENTAR}
+                                    </span>
+                                    {komentarNapaka && <span className="warning-text">{komentarNapaka}</span>}
+                                    <div className="button-container">
+                                        <button type="submit" className="btn-primary">Objavi komentar</button>
+                                        <button type="button" onClick={handleKomentarPrekini} className="btn-secondary">
+                                            Prekliči
+                                        </button>
+                                    </div>
+                                </form>
+                            ) : (
+                                <p className="comment-empty">Za komentiranje se prijavi.</p>
+                            )}
+
+                            {komentarjiNapaka && <p className="warning-text" role="alert">{komentarjiNapaka}</p>}
+
+                            {komentarji.length === 0 && !komentarjiNapaka ? (
+                                <p className="comment-empty">Pod tem receptom še ni komentarjev.</p>
+                            ) : (
+                                <div className="comment-list">
+                                    {komentarji.map((komentar) => (
+                                        <div key={komentar.id} className="comment">
+                                            <div className="comment-header">
+                                                <strong>{komentar.avtor}</strong>
+                                                <span className="comment-time">
+                                                    {new Date(komentar.cas).toLocaleString('sl-SI', { dateStyle: 'medium', timeStyle: 'short' })}
+                                                </span>
+                                            </div>
+                                            <p className="detail-text">{komentar.besedilo}</p>
+                                            {jeAdmin && (
+                                                <button onClick={() => handleDeleteKomentar(komentar.id)} className="btn-delete">
+                                                    Izbriši komentar
+                                                </button>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
             )}

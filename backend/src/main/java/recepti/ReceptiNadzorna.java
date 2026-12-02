@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -24,11 +25,14 @@ public class ReceptiNadzorna {
 
     private final ReceptiRepository shrambaReceptov;
     private final PrijavaStoritev prijavaStoritev; // za preverjanje, ali je uporabnik prijavljen
+    private final KomentarRepository shrambaKomentarjev;
 
     public ReceptiNadzorna(ReceptiRepository shrambaReceptov,
-                           PrijavaStoritev prijavaStoritev) {
+                           PrijavaStoritev prijavaStoritev,
+                           KomentarRepository shrambaKomentarjev) {
         this.shrambaReceptov = shrambaReceptov;
         this.prijavaStoritev = prijavaStoritev;
+        this.shrambaKomentarjev = shrambaKomentarjev;
     }
 
     // prebere vse vrstice iz tabele
@@ -162,15 +166,27 @@ public class ReceptiNadzorna {
         return new ResponseEntity<>(shrambaReceptov.save(recept), HttpStatus.OK);
     }
 
-    @Operation(summary = "Izbriše recept")
+    @Operation(summary = "Izbriše recept in njegove komentarje (samo administrator, sicer 401 ali 403)")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> izbrisiRecept(@PathVariable Long id) {
+    @Transactional
+    public ResponseEntity<Void> izbrisiRecept(
+            @PathVariable Long id,
+            @RequestHeader(value = "Authorization", required = false) String glava) {
+        Uporabnik uporabnik = prijavaStoritev.najdiPrijavljenega(glava);
+        if (uporabnik == null) {
+            return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+        }
+        if (!"ADMINISTRATOR".equals(uporabnik.getVloga())) {
+            return new ResponseEntity<>(HttpStatus.FORBIDDEN);
+        }
+
         boolean receptObstaja = shrambaReceptov.existsById(id); // preverimo, če recept obstaja
 
         if (!receptObstaja) {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND); // ne obstaja -> 404
         }
 
+        shrambaKomentarjev.deleteByReceptId(id);
         shrambaReceptov.deleteById(id);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT); // obstaja -> izbriše
     }

@@ -327,6 +327,10 @@ body {
   color: #777777;
 }
 
+.comment .btn-delete {
+  margin-top: 6px;
+}
+
 .comment-empty {
   color: #888888;
   font-size: 14px;
