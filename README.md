@@ -24,6 +24,7 @@ Predmet: Razvoj informacijskih sistemov (RIS) <br>
 4. [Navodila za nameščanje in zagon](#4-navodila-za-nameščanje-in-zagon)
 5. [Navodila za razvijalce](#5-navodila-za-razvijalce)
 6. [Standardi kodiranja](#6-standardi-kodiranja)
+7. [Testiranje](#7-testiranje)
 
 ---
 ## Vizija projekta
@@ -115,7 +116,7 @@ classDiagram
         +posodobiRecept(id, noviPodatki) ResponseEntity
         +dodajVseck(id) ResponseEntity
         +odstraniVseck(id) ResponseEntity
-        +izbrisiRecept(id, glava) ResponseEntity
+        +izbrisiRecept(id) ResponseEntity
     }
 
     class Uporabnik {
@@ -168,34 +169,6 @@ classDiagram
         +run(args) void
     }
 
-    class Komentar {
-        <<entiteta>>
-        -long id
-        -long receptId
-        -String avtor
-        -String besedilo
-        -LocalDateTime cas
-    }
-
-    class KomentarRepository {
-        <<vmesnik>>
-        +findByReceptIdOrderByCasDescIdDesc(receptId) List
-        +deleteByReceptId(receptId) void
-    }
-
-    class KomentarNadzorna {
-        <<kontroler /api/recepti/komentarji>>
-        -int MAX_BESEDILO
-        +pridobiKomentarje(receptId) ResponseEntity
-        +dodajKomentar(receptId, glava, zahteva) ResponseEntity
-        +izbrisiKomentar(receptId, komentarId, glava) ResponseEntity
-    }
-
-    class KomentarZahteva {
-        <<record>>
-        String besedilo
-    }
-
     class App {
         <<React komponenta>>
         +fetchRecipes() void
@@ -206,8 +179,6 @@ classDiagram
         +handleOpen(id) void
         +handleAvtSubmit(e) void
         +handleOdjava() void
-        +handleKomentarSubmit(e) void
-        +handleDeleteKomentar(id) void
     }
 
     ReceptiNadzorna ..> ReceptiRepository : uporablja
@@ -226,19 +197,9 @@ classDiagram
     ZacetniPodatki ..> UporabnikRepository : uporablja
     ZacetniPodatki ..> Uporabnik : ustvari administratorja
 
-    KomentarNadzorna ..> KomentarRepository : uporablja
-    KomentarNadzorna ..> ReceptiRepository : preveri recept
-    KomentarNadzorna ..> PrijavaStoritev : preveri prijavo in vlogo
-    KomentarNadzorna ..> KomentarZahteva : sprejme
-    KomentarNadzorna ..> Komentar : upravlja
-    KomentarRepository ..> Komentar : shranjuje
-    Komentar "*" --> "1" Recepti : pripada
-    ReceptiNadzorna ..> KomentarRepository : izbriše komentarje recepta
-
     BackendApplication ..> ZacetniPodatki : zažene ob zagonu
     App ..> ReceptiNadzorna : kliče REST API
     App ..> PrijavaNadzorna : kliče REST API
-    App ..> KomentarNadzorna : kliče REST API
 ```
 
 **Vloga in namen razredov**
@@ -246,22 +207,18 @@ classDiagram
 - `BackendApplication` je vstopna točka, ki zažene Spring Boot.
 - `Recepti` je osrednji podatkovni razred (tabela `recepti`). Hrani vsebino recepta, kategorijo in število všečkov.
 - `ReceptiRepository` bere in shranjuje recepte v podatkovno bazo ter izvaja poizvedbe za iskanje po imenu in sestavinah, za filtriranje po kategoriji in za lestvico najbolj všečkanih receptov.
-- `ReceptiNadzorna` sprejema REST zahteve za branje, iskanje, filtriranje, paginacijo, CRUD in spreminjanje števila všečkov. Dodajanje recepta zahteva prijavo, sicer vrne 401. Brisanje recepta je dovoljeno samo administratorju (401 brez prijave, 403 za navadnega uporabnika) in izbriše tudi komentarje recepta.
+- `ReceptiNadzorna` sprejema REST zahteve za branje, iskanje, filtriranje, paginacijo, CRUD in spreminjanje števila všečkov. Dodajanje recepta zahteva prijavo, sicer vrne 401.
 - `Uporabnik` je entiteta uporabniškega računa (tabela `uporabnik`). Geslo je shranjeno zgoščeno (BCrypt), vloga je `UPORABNIK` ali `ADMINISTRATOR`.
 - `UporabnikRepository` bere in shranjuje uporabnike v bazo.
 - `PrijavaStoritev` ustvarja in hrani seje (žetone v pomnilniku) ter iz glave `Authorization` poišče prijavljenega uporabnika. Uporabljajo jo kontrolerji, ki preverjajo prijavo ali vlogo.
 - `PrijavaNadzorna` sprejema REST zahteve za registracijo, prijavo, odjavo in podatke o prijavljenem uporabniku.
 - `PrijavaZahteva` in `PrijavaOdgovor` sta zapisa (`record`) s podatki, ki jih obličje pošlje in prejme pri prijavi in registraciji.
-- `Komentar` je entiteta komentarja (tabela `komentar`). Hrani id recepta, avtorja (uporabniško ime), besedilo in čas objave.
-- `KomentarRepository` bere in shranjuje komentarje ter izbriše vse komentarje izbranega recepta.
-- `KomentarNadzorna` sprejema REST zahteve za branje, dodajanje (samo prijavljen uporabnik) in brisanje komentarjev (samo administrator).
-- `KomentarZahteva` je zapis (`record`) z besedilom komentarja, ki ga obličje pošlje zaledju.
 - `ZacetniPodatki` ob zagonu ustvari administratorja `admin`, če je nastavljena okoljska spremenljivka `ADMIN_GESLO`.
-- `App` je Reactov uporabniški vmesnik. Pridobi recepte, kategorije in lestvico Top 10, izvaja prijavo, registracijo in odjavo, žeton shrani v `localStorage`, prikazuje in pošilja komentarje ter administratorju omogoča brisanje receptov in komentarjev, spremembe pa pošilja zaledju.
+- `App` je Reactov uporabniški vmesnik. Pridobi recepte, kategorije in lestvico Top 10, izvaja prijavo, registracijo in odjavo, žeton shrani v `localStorage` ter pošilja spremembe zaledju.
 
 **Ključne metode**
 
-`najdiPrijavljenega` iz glave `Authorization: Bearer <žeton>` vrne uporabnika ali `null`. `dodajRecept` na tej podlagi zavrne goste s statusom 401. `pridobiStran` uporabi iskalni niz, kategorijo in podatke o strani ter vrne ustrezne recepte. `pridobiTopVseckane` vrne največ 10 receptov z vsaj enim všečkom (poizvedba `najdiNajboljVseckane`), urejenih po številu všečkov, pri izenačenju po imenu. `posodobiRecept` in `izbrisiRecept` izvajata osnovne spremembe receptov. `dodajVseck` in `odstraniVseck` posodobita števec všečkov. `dodajKomentar` preveri prijavo, obstoj recepta in dolžino besedila (1 do 500 znakov) ter shrani komentar s prijavljenim uporabnikom kot avtorjem. `izbrisiRecept` in `izbrisiKomentar` dovolita brisanje samo administratorju. `registracija` preveri vnos in uporabniško ime ter shrani uporabnika z zgoščenim geslom, `prijava` primerja geslo in vrne žeton.
+`najdiPrijavljenega` iz glave `Authorization: Bearer <žeton>` vrne uporabnika ali `null`. `dodajRecept` na tej podlagi zavrne goste s statusom 401. `pridobiStran` uporabi iskalni niz, kategorijo in podatke o strani ter vrne ustrezne recepte. `pridobiTopVseckane` vrne največ 10 receptov z vsaj enim všečkom (poizvedba `najdiNajboljVseckane`), urejenih po številu všečkov, pri izenačenju po imenu. `posodobiRecept` in `izbrisiRecept` izvajata osnovne spremembe receptov. `dodajVseck` in `odstraniVseck` posodobita števec všečkov. `registracija` preveri vnos in uporabniško ime ter shrani uporabnika z zgoščenim geslom, `prijava` primerja geslo in vrne žeton.
 
 ---
 
@@ -282,8 +239,6 @@ Aplikacija uporabniku omogoča, da na enem mestu hrani svoje recepte. Zaledje (b
 - registracija, prijava in odjava uporabnikov (gesla so shranjena zgoščena z BCrypt, prijava poteka z žetonom),
 - všečkanje receptov (števec všečkov; obličje si zapomni všečkane recepte v brskalniku),
 - lestvica Top 10 najbolj všečkanih receptov na vrhu strani (recepti z vsaj enim všečkom; klik odpre celoten recept),
-- komentiranje receptov (komentarje pišejo prijavljeni uporabniki, vidni so vsem, najnovejši so zgoraj, največ 500 znakov),
-- brisanje receptov in komentarjev, ki je dovoljeno samo administratorju (brisanje recepta izbriše tudi njegove komentarje),
 - paginacija seznama (obličje zahteva 3 recepte na stran, najnovejši so zgoraj).
 
 ### Podatkovni model
@@ -312,17 +267,6 @@ Uporabniški računi (ustvari se samodejno ob zagonu zaledja):
 | `geslo`            | `varchar(100)`            | zgoščeno geslo (BCrypt), gesla v čistopisu ni nikjer    |
 | `vloga`            | `varchar(20)`             | `UPORABNIK` ali `ADMINISTRATOR`                         |
 
-### Tabela `komentar`
-Komentarji pod recepti (ustvari se samodejno ob zagonu zaledja):
-
-| Stolpec     | Tip                       | Opis                                                   |
-|-------------|---------------------------|--------------------------------------------------------|
-| `id`        | `bigint` (primarni ključ) | unikatni identifikator, ga dodeli baza                 |
-| `recept_id` | `bigint`                  | id recepta, ki mu komentar pripada                     |
-| `avtor`     | `varchar(30)`             | uporabniško ime avtorja komentarja                     |
-| `besedilo`  | `varchar(500)`            | besedilo komentarja                                    |
-| `cas`       | `timestamp`               | datum in ura objave                                    |
-
 ### REST API
 Prijava in registracija imata osnovni naslov `http://localhost:8080/api/auth`:
 
@@ -346,15 +290,7 @@ Recepti imajo osnovni naslov `http://localhost:8080/api/recepti`:: `http://local
 | `PUT`    | `/api/recepti/{id}`     | posodobi obstoječi recept                                                                    | 200 / 404              |
 | `POST`   | `/api/recepti/{id}/vseck` | poveča število všečkov recepta za 1                                                        | 200 / 404              |
 | `DELETE` | `/api/recepti/{id}/vseck` | zmanjša število všečkov recepta za 1 (ne pod 0)                                            | 200 / 404              |
-| `DELETE` | `/api/recepti/{id}`     | izbriše recept in njegove komentarje (samo administrator, glava `Authorization`)             | 204 / 401 / 403 / 404  |
-
-Komentarji imajo osnovni naslov `http://localhost:8080/api/recepti/{id}/komentarji`:
-
-| Metoda   | Pot                                       | Opis                                                                          | Odgovor                |
-|----------|-------------------------------------------|-------------------------------------------------------------------------------|------------------------|
-| `GET`    | `/api/recepti/{id}/komentarji`            | vrne komentarje recepta, najnovejši so prvi                                   | 200 / 404              |
-| `POST`   | `/api/recepti/{id}/komentarji`            | doda komentar (samo prijavljen uporabnik; `besedilo` ima 1 do 500 znakov)     | 200 / 400 / 401 / 404  |
-| `DELETE` | `/api/recepti/{id}/komentarji/{komentarId}` | izbriše komentar (samo administrator)                                       | 204 / 401 / 403 / 404  |
+| `DELETE` | `/api/recepti/{id}`     | izbriše recept                                                                               | 204 / 404              |
 
 Interaktivna dokumentacija (Swagger UI) je na `http://localhost:8080/swagger-ui/index.html`.
 
@@ -400,6 +336,8 @@ recepti-app/
 │   ├── user-stories.md                   # uporabniške zgodbe in sprejemni kriteriji (Vaja 6)
 │   └── user-stories_v2.md                # uporabniške zgodbe in sprejemni kriteriji (Vaja 8)
 ├── postman/                              # zbirka zahtev za Postman
+├── testiranje/                           # poročilo o testiranju (unit testi)
+│   └── porocilo_testiranja.md
 ├── backend/                              # zaledje (Spring Boot, Maven)
 │   ├── .gitattributes
 │   ├── .gitignore
@@ -414,10 +352,6 @@ recepti-app/
 │       │   │   ├── Recepti.java
 │       │   │   ├── ReceptiRepository.java
 │       │   │   ├── ReceptiNadzorna.java
-│       │   │   ├── Komentar.java
-│       │   │   ├── KomentarRepository.java
-│       │   │   ├── KomentarNadzorna.java
-│       │   │   ├── KomentarZahteva.java
 │       │   │   ├── Uporabnik.java
 │       │   │   ├── UporabnikRepository.java
 │       │   │   ├── PrijavaStoritev.java
@@ -428,7 +362,9 @@ recepti-app/
 │       │   └── resources/
 │       │       └── application.properties
 │       └── test/java/recepti/
-│           └── BackendApplicationTests.java
+│           ├── BackendApplicationTests.java
+│           ├── PrijavaNadzornaTest.java
+│           └── PrijavaStoritevTest.java
 └── frontend/                             # obličje (React + Vite)
     ├── .gitignore
     ├── public/                           # statične datoteke
@@ -451,8 +387,6 @@ recepti-app/
 | `Recepti.java`            | entiteta, ki predstavlja tabelo `recepti`                               |
 | `ReceptiRepository.java`  | vmesnik za delo z bazo (CRUD, iskanje po straneh, iskanje znotraj kategorije)                     |
 | `ReceptiNadzorna.java`    | kontroler z REST end pointi in opisi za Swagger                         |
-| `Komentar.java`, `KomentarRepository.java` | entiteta in vmesnik za komentarje (tabela `komentar`)   |
-| `KomentarNadzorna.java`, `KomentarZahteva.java` | kontroler za komentarje in zapis z besedilom komentarja |
 | `Uporabnik.java`, `UporabnikRepository.java` | entiteta in vmesnik za uporabniške račune              |
 | `PrijavaStoritev.java`    | hrani prijavljene uporabnike (žetoni); druge kontrolerje oskrbi z metodo `najdiPrijavljenega` |
 | `PrijavaNadzorna.java`    | kontroler za registracijo, prijavo, odjavo in prijavljenega uporabnika  |
@@ -467,7 +401,7 @@ recepti-app/
 |------------------------|-------------------------------------------------------------------------------|
 | `index.html`           | osnovna stran z elementom `root`                                              |
 | `src/main.jsx`         | vstopna točka, izriše komponento `App`                                        |
-| `src/App.jsx`          | vsa logika in uporabniški vmesnik (obrazec, seznam, iskanje, kategorije, všečki, lestvica Top 10, prijava, okno z receptom, komentarji, brisanje za administratorja, paginacija, klici na zaledje) |
+| `src/App.jsx`          | vsa logika in uporabniški vmesnik (obrazec, seznam, iskanje, kategorije, všečki, lestvica Top 10, prijava, okno z receptom, paginacija, klici na zaledje) |
 | `src/App.css`          | stili aplikacije                                                              |
 | `src/index.css`        | globalni stili (trenutno prazna)                                              |
 | `public/`              | statične datoteke, ki se prenesejo brez obdelave                              |
@@ -482,6 +416,7 @@ recepti-app/
 |-----------------|----------------------------------------------------------|
 | `postman/`      | zbirka zahtev za preizkušanje API-ja v Postmanu          |
 | `docs/`         | diagram primerov uporabe, opisi primerov uporabe in uporabniške zgodbe |
+| `testiranje/`   | poročilo o testiranju ([porocilo_testiranja.md](testiranje/porocilo_testiranja.md)); sami unit testi so v `backend/src/test/java/recepti/` |
 | `.gitignore`    | datoteke in mape, ki se ne shranjujejo v repozitorij (ločena datoteka v korenu, v `backend/` in v `frontend/`, vsaka velja za svojo mapo) |
 
 ---
@@ -651,7 +586,7 @@ Format: `tip: kratek opis v povedni obliki`
 - novi end pointi imajo `@Operation` opis za Swagger,
 - v repozitorij niso dodani gesla, mapi `node_modules/` in `target/` ter nastavitve urejevalnika (to ureja `.gitignore`).
 
-Projekt vsebuje samo privzeti test BackendApplicationTests, ki preveri zagon aplikacije in zahteva delujočo bazo ter nastavljen `DB_PASSWORD`.
+Pred pull requestom zaženi tudi teste (`./mvnw test`, glej poglavje [Testiranje](#7-testiranje)). Test `BackendApplicationTests` preveri zagon aplikacije in zahteva delujočo bazo ter nastavljen `DB_PASSWORD`; unit testi tega ne potrebujejo.
 
 ### 5.5 Dodajanje nove funkcionalnosti
 1. **Zaledje:** po potrebi razširi entiteto `Recepti`, dodaj metodo v `ReceptiRepository`, nov end point v `ReceptiNadzorna` in opis z `@Operation`.
@@ -693,3 +628,21 @@ Projekt vsebuje samo privzeti test BackendApplicationTests, ki preveri zagon apl
 - Komentarji so v slovenščini in razložijo, zakaj ali kaj koda počne.
 - Imena datotek in razredov so jasna in opisna.
 - Gesel ali drugih skrivnosti se ne vpisuje v kodo, uporabijo se okoljske spremenljivke.
+
+---
+
+## 7. Testiranje
+
+Zaledje ima unit teste (JUnit 5 in Mockito, vključena v `spring-boot-starter-test`). Teste smo dodali v Vaji 8.
+
+- **Testi:** `backend/src/test/java/recepti/`. Poimenovani so po razredu, ki ga testirajo (`PrijavaNadzornaTest`, `PrijavaStoritevTest`, ...).
+- **Poročilo o testiranju:** mapa [`testiranje/`](testiranje/porocilo_testiranja.md) z opisom testov, odgovornostmi članov in analizo uspešnosti.
+- **Zagon:**
+
+```bash
+cd backend
+./mvnw test                                  # vsi testi
+./mvnw test -Dtest=PrijavaNadzornaTest       # samo en testni razred
+```
+
+Unit testi kličejo kontrolerje in storitve neposredno, bazo pa nadomestijo z lažnim repozitorijem (`@Mock`), zato ne potrebujejo PostgreSQL in `DB_PASSWORD`.

@@ -13,7 +13,6 @@ import java.util.Map;
 @RestController
 @CrossOrigin(origins = "http://localhost:5173")
 @RequestMapping("/api/auth")
-
 public class PrijavaNadzorna {
     private static final int MIN_IME = 3; // najmanj znakov v uporabniškem imenu
     private static final int MAX_IME = 30; // največ znakov v uporabniškem imenu
@@ -46,8 +45,11 @@ public class PrijavaNadzorna {
             return sporocilo(HttpStatus.BAD_REQUEST,
                     "Uporabniško ime mora imeti 3 do 30 znakov (črke brez šumnikov, številke, pika ali podčrtaj).");
         }
-        if (geslo.length() < MIN_GESLO || geslo.length() > MAX_GESLO) {
+        if (geslo.length() < MIN_GESLO) {
             return sporocilo(HttpStatus.BAD_REQUEST, "Geslo mora imeti vsaj 6 znakov.");
+        }
+        if (geslo.length() > MAX_GESLO) {
+            return sporocilo(HttpStatus.BAD_REQUEST, "Geslo ne sme imeti več kot 72 znakov.");
         }
 
         // uporabniško ime mora biti prosto
