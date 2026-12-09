@@ -4,7 +4,7 @@
 | Član             | Testirana funkcionalnost                          | Testni razredi                                   | Število testov |
 |------------------|---------------------------------------------------|--------------------------------------------------|----------------|
 | Sven Smiljanić   | Registracija, prijava in odjava (US-04)           | `PrijavaNadzornaTest`, `PrijavaStoritevTest`     | 21             |
-| Žak Lipič        |       |                   |         |
+| Žak Lipič        | Filtriranje po kategoriji (US-02) in lestvica najbolj všečkanih receptov (US-05) | `FiltriranjeReceptovTest`, `LestvicaVseckanihReceptovTest` | 4 |
 | Luka Orešnik     |                       |                     |         |
 
 Testi so v mapi `backend/src/test/java/recepti/`, to poročilo pa je v mapi `testiranje/`.
@@ -62,18 +62,33 @@ Prijava je varnostno pomembna: napaka tu pomeni, da bi lahko nepooblaščena ose
 | `koncajSejo_neveljavnaGlava_neSprozNapake` | odjava z neveljavno glavo ne sproži izjeme |
 | `koncajSejo_druga_sejaOstane` | odjava ene seje ne vpliva na drugo |
 
-## Testi: Žak Lipič
+## Testi: Žak Lipič (US-02 in US-05)
 
+Testi kličejo metodi `pridobiStran` in `pridobiTopVseckane` neposredno. Repozitoriji so Mockito ponaredki, zato se preverja izbira poizvedbe, posredovani parametri in vrnjeni rezultat brez zagona podatkovne baze.
+
+### `FiltriranjeReceptovTest` (2 testa, US-02)
+
+| Test | Kaj preverja | Zakaj je pomemben |
+|------|--------------|-------------------|
+| `pridobiStran_izbranaKategorija_kliceKategoricnoPoizvedbo` | Za izbrano kategorijo in iskalni niz pokliče kategorično poizvedbo, uporabi pravilno številko strani in velikost ter vrne rezultat | Preveri filtriranje po kategoriji, iskanje in paginacijo skupaj |
+| `pridobiStran_brezKategorije_kliceSplosnoIskanje` | Brez izbrane kategorije uporabi splošno iskanje po imenu ali sestavinah | Preveri obnašanje pri praznem filtru kategorije |
+
+### `LestvicaVseckanihReceptovTest` (2 testa, US-05)
+
+| Test | Kaj preverja | Zakaj je pomemben |
+|------|--------------|-------------------|
+| `pridobiTopVseckane_vracaRezultateInZahtevaDesetReceptov` | Vrne rezultat repozitorija in zahteva prvo stran z največ 10 recepti | Preveri omejitev lestvice Top 10 |
+| `pridobiTopVseckane_brezRezultatov_vrnePrazenSeznam` | Ob praznem rezultatu repozitorija vrne prazen seznam | Preveri primer, ko še ni všečkanih receptov |
 
 ## Testi: Luka Orešnik
 
 
 ## Analiza uspešnosti
 
-**Rezultat zagona:** `[vpiši po zagonu ./mvnw test, npr. »21 testov, vsi uspešni«]`
+**Rezultat zagona:** `[vpiši po zagonu ./mvnw test]` — rezultat je treba dopisati po dejanskem zagonu vseh testov.
 
 **Odkrita napaka (Sven):** pri pripravi testa `registracija_predolgoGeslo_vrne400` je bilo ugotovljeno, da je `PrijavaNadzorna.registracija` za geslo z več kot 72 znaki vračala sporočilo »Geslo mora imeti vsaj 6 znakov.«, kar uporabniku ne pove, kaj je narobe. Pogoj za prekratko in predolgo geslo je bil združen v eno vejo z enim sporočilom.
 
 **Popravek:** pogoj je razdeljen na dva dela. Prekratko geslo (pod 6 znakov) še vedno vrne »Geslo mora imeti vsaj 6 znakov.«, predolgo geslo (nad 72 znakov) pa vrne »Geslo ne sme imeti več kot 72 znakov.«. Test preverja novo sporočilo.
 
-**Ostali testi:** 
+**Ostali testi:**
