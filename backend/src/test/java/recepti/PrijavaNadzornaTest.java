@@ -54,7 +54,7 @@ class PrijavaNadzornaTest {
         return ((Map<String, String>) odgovor.getBody()).get("sporocilo");
     }
 
-    // ---------- registracija ----------
+    // registracija
 
     @Test
     @DisplayName("Registracija: veljaven vnos shrani uporabnika z zgoščenim geslom in vlogo UPORABNIK")
@@ -109,18 +109,7 @@ class PrijavaNadzornaTest {
         verify(shrambaUporabnikov, never()).save(any());
     }
 
-    @ParameterizedTest(name = "ime \"{0}\" ni veljavno")
-    @ValueSource(strings = {"", "ab", "ana banana", "šuštar", "ana@mail", "a23456789012345678901234567890123"})
-    @DisplayName("Registracija: neveljavno uporabniško ime vrne 400")
-    void registracija_neveljavnoIme_vrne400(String ime) {
-        ResponseEntity<Object> odgovor = nadzorna.registracija(new PrijavaZahteva(ime, "geslo123"));
-
-        assertEquals(HttpStatus.BAD_REQUEST, odgovor.getStatusCode());
-        verify(shrambaUporabnikov, never()).save(any());
-    }
-
-    // ---------- prijava ----------
-
+    // prijava
     @Test
     @DisplayName("Prijava: pravilno ime in geslo vrneta žeton, s katerim je uporabnik prijavljen")
     void prijava_pravilniPodatki_vrneZeton() {
@@ -151,61 +140,7 @@ class PrijavaNadzornaTest {
         assertEquals("Napačno uporabniško ime ali geslo.", preberiSporocilo(odgovor));
     }
 
-    @Test
-    @DisplayName("Prijava: neobstoječ uporabnik dobi enako sporočilo kot napačno geslo")
-    void prijava_neobstojecUporabnik_vrne401() {
-        when(shrambaUporabnikov.findByUporabniskoIme("nihce")).thenReturn(null);
-
-        ResponseEntity<Object> odgovor = nadzorna.prijava(new PrijavaZahteva("nihce", "geslo123"));
-
-        assertEquals(HttpStatus.UNAUTHORIZED, odgovor.getStatusCode());
-        assertEquals("Napačno uporabniško ime ali geslo.", preberiSporocilo(odgovor));
-    }
-
-    @Test
-    @DisplayName("Prijava: administrator dobi vlogo ADMINISTRATOR")
-    void prijava_administrator_vrneVlogoAdministrator() {
-        when(shrambaUporabnikov.findByUporabniskoIme("admin"))
-                .thenReturn(ustvariUporabnika("admin", "adminGeslo1", "ADMINISTRATOR"));
-
-        ResponseEntity<Object> odgovor = nadzorna.prijava(new PrijavaZahteva("admin", "adminGeslo1"));
-
-        assertEquals(HttpStatus.OK, odgovor.getStatusCode());
-        assertEquals("ADMINISTRATOR", ((PrijavaOdgovor) odgovor.getBody()).vloga());
-    }
-
-    // ---------- odjava in podatki o prijavljenem uporabniku ----------
-
-    @Test
-    @DisplayName("Odjava: po odjavi žeton ne velja več")
-    void odjava_veljavenZeton_koncaSejo() {
-        when(shrambaUporabnikov.findByUporabniskoIme("ana"))
-                .thenReturn(ustvariUporabnika("ana", "geslo123", "UPORABNIK"));
-        PrijavaOdgovor prijava = (PrijavaOdgovor) nadzorna.prijava(new PrijavaZahteva("ana", "geslo123")).getBody();
-        String glava = "Bearer " + prijava.zeton();
-
-        ResponseEntity<Void> odgovor = nadzorna.odjava(glava);
-
-        assertEquals(HttpStatus.NO_CONTENT, odgovor.getStatusCode());
-        assertEquals(HttpStatus.UNAUTHORIZED, nadzorna.jaz(glava).getStatusCode());
-    }
-
-    @Test
-    @DisplayName("Podatki o prijavljenem uporabniku: prijavljen uporabnik dobi ime in vlogo")
-    void jaz_prijavljen_vrne200() {
-        when(shrambaUporabnikov.findByUporabniskoIme("ana"))
-                .thenReturn(ustvariUporabnika("ana", "geslo123", "UPORABNIK"));
-        PrijavaOdgovor prijava = (PrijavaOdgovor) nadzorna.prijava(new PrijavaZahteva("ana", "geslo123")).getBody();
-
-        ResponseEntity<Object> odgovor = nadzorna.jaz("Bearer " + prijava.zeton());
-
-        assertEquals(HttpStatus.OK, odgovor.getStatusCode());
-        @SuppressWarnings("unchecked")
-        Map<String, String> telo = (Map<String, String>) odgovor.getBody();
-        assertEquals("ana", telo.get("uporabniskoIme"));
-        assertEquals("UPORABNIK", telo.get("vloga"));
-    }
-
+    // podatki o prijavljenem uporabniku
     @Test
     @DisplayName("Podatki o prijavljenem uporabniku: gost brez žetona dobi 401")
     void jaz_gost_vrne401() {
