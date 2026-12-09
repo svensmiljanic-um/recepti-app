@@ -27,7 +27,7 @@ class LestvicaVseckanihReceptovTest {
     private ReceptiRepository shrambaReceptov;
 
     @Mock
-    private PrijavaStoritev prijavaStoritev;
+    private UporabnikRepository shrambaUporabnikov;
 
     @Mock
     private KomentarRepository shrambaKomentarjev;
@@ -36,6 +36,7 @@ class LestvicaVseckanihReceptovTest {
 
     @BeforeEach
     void priprava() {
+        PrijavaStoritev prijavaStoritev = new PrijavaStoritev(shrambaUporabnikov);
         nadzorna = new ReceptiNadzorna(shrambaReceptov, prijavaStoritev, shrambaKomentarjev);
     }
 
@@ -60,6 +61,6 @@ class LestvicaVseckanihReceptovTest {
 
         assertEquals(List.of(), rezultat);
         verify(shrambaReceptov).najdiNajboljVseckane(any(Pageable.class));
-        verifyNoInteractions(prijavaStoritev, shrambaKomentarjev);
+        verifyNoInteractions(shrambaUporabnikov, shrambaKomentarjev);
     }
 }

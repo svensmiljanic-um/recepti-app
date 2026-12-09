@@ -30,7 +30,7 @@ class FiltriranjeReceptovTest {
     private ReceptiRepository shrambaReceptov;
 
     @Mock
-    private PrijavaStoritev prijavaStoritev;
+    private UporabnikRepository shrambaUporabnikov;
 
     @Mock
     private KomentarRepository shrambaKomentarjev;
@@ -39,6 +39,7 @@ class FiltriranjeReceptovTest {
 
     @BeforeEach
     void priprava() {
+        PrijavaStoritev prijavaStoritev = new PrijavaStoritev(shrambaUporabnikov);
         nadzorna = new ReceptiNadzorna(shrambaReceptov, prijavaStoritev, shrambaKomentarjev);
     }
 
