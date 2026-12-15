@@ -24,6 +24,9 @@ public class Recepti {
 
     private int cas_priprave;
 
+    // Osnovno število porcij, za katere so zapisane količine sestavin.
+    private Integer porcije = 4;
+
     // kategorija recepta (npr. Juha, Sladica); če je uporabnik ne izbere, se shrani "Brez kategorije"
     private String kategorija;
 
@@ -56,6 +59,11 @@ public class Recepti {
         return cas_priprave;
     }
 
+    public int getPorcije() {
+        // Stari recepti brez vrednosti se obravnavajo kot recepti za 4 porcije.
+        return porcije == null ? 4 : porcije;
+    }
+
     public String getKategorija() {
         return kategorija;
     }
@@ -82,6 +90,10 @@ public class Recepti {
 
     public void setCas_priprave(int cas_priprave) {
         this.cas_priprave = cas_priprave;
+    }
+
+    public void setPorcije(Integer porcije) {
+        this.porcije = porcije;
     }
 
     public void setKategorija(String kategorija) {
