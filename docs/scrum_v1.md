@@ -27,7 +27,7 @@ Na GitHub Project tabli uporabljamo statuse: To Do, Doing in Done.
 |---|------------------------------------------------|-----------------------------------------|---------------------|---|
 | US-08 | Uporabniška zgodba in koordinacija             | Sven Smiljanić, Žak Lipič, Luka Orešnik | [ocena]             | [povezava] |
 | US-08-T1 | Backend: shranjevanje osnovnega števila porcij | Sven Smiljanić                          | [ocena]             | [povezava] |
-| US-08-T2 |                                                | [ime]                                   | [ocena]             | [povezava] |
+| US-08-T2 | Frontend: izbira porcij in preračun sestavin | Žak Lipič | [ocena] | [US-08-T2](https://github.com/svensmiljanic-um/recepti-app/issues/28) |
 | US-08-T3 |  | [ime]                                   | [ocena]             | [povezava] |
 
 ### Zapis Planning Pokra
@@ -44,6 +44,15 @@ Na GitHub Project tabli uporabljamo statuse: To Do, Doing in Done.
 - Frontend omogoči vnos osnovnega števila porcij in izbiro ciljnega števila porcij.
 - Frontend izračuna prikazane količine iz shranjenih osnovnih količin.
 - Preračunane vrednosti se ne shranijo čez izvirno besedilo sestavin.
+
+### US-08-T2 – Frontend: izbira porcij in preračun sestavin (Žak Lipič)
+
+- Obrazec za dodajanje in urejanje recepta vsebuje vnos osnovnega števila porcij. Privzeta vrednost je 4, vnos pa je celo število, večje od 0.
+- Pri urejanju se prikaže shranjeno število porcij; frontend ga skupaj z ostalimi podatki pošlje zaledju.
+- V podrobnostih recepta uporabnik vidi osnovno število porcij in lahko izbere ciljno število porcij.
+- Ob spremembi ciljnega števila se preračunane količine prikažejo takoj, brez ponovnega nalaganja strani.
+- Frontend prepozna začetne količine v obliki celega števila, decimalnega števila (tudi z decimalno vejico) ali ulomka. Enote in preostalo besedilo sestavine ohrani; vrstice brez prepoznane količine pusti nespremenjene.
+- Preračun se izvede samo pri prikazu in ne spremeni shranjenega besedila sestavin.
 
 # EPIC ocena specifikacije
 
