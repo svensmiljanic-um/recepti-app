@@ -354,6 +354,15 @@ body {
   margin-top: 16px;
 }
 
+/* US-08-T2: poravnava polja za ciljne porcije, prilagodljiva tudi ozkim zaslonom. */
+.servings-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
 .recipe-opis {
   margin: 0 0 12px 0;
   color: #666666;

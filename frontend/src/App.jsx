@@ -16,6 +16,43 @@ function razdeliSestavine(besedilo) {
         .filter((sestavina) => sestavina !== '');
 }
 
+// US-08-T2: preračun začetne količine sestavine za izbrano število porcij.
+// Količine na začetku vrstice sprejme kot celo število, decimalno število ali ulomek.
+function prilagodiKolicinoSestavine(sestavina, osnovnePorcije, ciljnePorcije) {
+    // Pri neveljavnem številu porcij količino pustimo nespremenjeno.
+    if (!Number.isInteger(ciljnePorcije) || ciljnePorcije < 1 || osnovnePorcije < 1) {
+        return sestavina;
+    }
+
+    // Iz besedila sestavine zajamemo začetno količino in preostanek vrstice.
+    const ujemanje = sestavina.match(/^(\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?)(.*)$/);
+    if (!ujemanje) {
+        // Če se vrstica ne začne s podprto količino, jo prikažemo takšno kot je.
+        return sestavina;
+    }
+
+    // Presledke odstranimo samo iz zapisa količine, da lahko pretvorimo tudi "1 / 2".
+    const zapisKolicine = ujemanje[1].replace(/\s/g, '');
+    let osnovnaKolicina;
+    if (zapisKolicine.includes('/')) {
+        // Ulomek pretvorimo v decimalno število; imenovalec 0 ni veljaven.
+        const [stevec, imenovalec] = zapisKolicine.split('/').map(Number);
+        if (imenovalec === 0) {
+            return sestavina;
+        }
+        osnovnaKolicina = stevec / imenovalec;
+    } else {
+        // Decimalno vejico zamenjamo s piko, da jo JavaScript lahko pretvori v število.
+        osnovnaKolicina = Number(zapisKolicine.replace(',', '.'));
+    }
+
+    // Količino prilagodimo razmerju porcij in jo oblikujemo z decimalno vejico za slovenščino.
+    const preračunana = osnovnaKolicina * ciljnePorcije / osnovnePorcije;
+    const prikazanaKolicina = new Intl.NumberFormat('sl-SI', { maximumFractionDigits: 3 }).format(preračunana);
+    // Za novo količino dodamo nespremenjeno enoto in ostalo besedilo sestavine.
+    return `${prikazanaKolicina}${ujemanje[2]}`;
+}
+
 function App() {
     const [recipes, setRecipes] = useState([]); // recepti na trenutni strani
     const [topRecipes, setTopRecipes] = useState([]); // lestvica najbolj všečkanih receptov
@@ -41,6 +78,8 @@ function App() {
     });
     const [napakaVseck, setNapakaVseck] = useState(false);
     const [odprtId, setOdprtId] = useState(null); // id recepta, ki je odprt v oknu (null = okno je zaprto)
+    // US-08-T2: hrani ciljno število porcij za prikaz preračunanih sestavin.
+    const [ciljnePorcije, setCiljnePorcije] = useState(4);
 
     const [komentarji, setKomentarji] = useState([]);
     const [komentarBesedilo, setKomentarBesedilo] = useState('');
@@ -70,6 +109,7 @@ function App() {
         sestavine: '',
         navodila: '',
         cas_priprave: '',
+        porcije: '4', // US-08-T2: privzeto osnovno število porcij novega recepta
         kategorija: ''
     });
 
@@ -172,8 +212,13 @@ function App() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         try {
-            // cas priprave pretvorimo v stevilo, ker backend pričakuje int
-            const podatki = { ...formData, cas_priprave: Number(formData.cas_priprave) || 0 };
+            // US-08-T2: pretvorimo število porcij v število, ki ga pričakuje backend.
+            // Ostala številska polja pretvorimo v številski zapis za backend.
+            const podatki = {
+                ...formData,
+                cas_priprave: Number(formData.cas_priprave) || 0,
+                porcije: Number(formData.porcije)
+            };
 
             if (editingId) {
                 await axios.put(`${API_URL}/${editingId}`, podatki);
@@ -181,7 +226,8 @@ function App() {
             } else {
                 await axios.post(API_URL, podatki);
             }
-            setFormData({ ime: '', opis: '', sestavine: '', navodila: '', cas_priprave: '', kategorija: '' });
+            // US-08-T2: po shranjevanju ponastavimo obrazec na privzete 4 porcije.
+            setFormData({ ime: '', opis: '', sestavine: '', navodila: '', cas_priprave: '', porcije: '4', kategorija: '' });
 
             // nov recept se mora videti, zato pri dodajanju počistimo iskanje, filter in stran
             if (!editingId && (stran !== 0 || iskanje !== '' || filterKategorija !== '')) {
@@ -210,6 +256,7 @@ function App() {
             sestavine: recipe.sestavine || '',
             navodila: recipe.navodila || '',
             cas_priprave: recipe.cas_priprave || '',
+            porcije: String(recipe.porcije ?? 4), // US-08-T2: ohrani osnovo ali uporabi privzete 4 porcije
             // "Brez kategorije" v obrazcu pomeni, da kategorija ni izbrana
             kategorija: recipe.kategorija === 'Brez kategorije' ? '' : (recipe.kategorija || '')
         });
@@ -343,6 +390,9 @@ function App() {
     // odpre okno z receptom
     const handleOpen = (id) => {
         setOdprtId(id);
+        // US-08-T2: ob odprtju nastavimo cilj na osnovno število porcij recepta.
+        const recept = recipes.find((r) => r.id === id) || topRecipes.find((r) => r.id === id);
+        setCiljnePorcije(recept?.porcije || 4);
         setObvestilo(null);
         setKomentarji([]);
         setKomentarBesedilo('');
@@ -434,7 +484,7 @@ function App() {
 
     const handleCancelEdit = () => {
         setEditingId(null);
-        setFormData({ ime: '', opis: '', sestavine: '', navodila: '', cas_priprave: '', kategorija: '' });
+        setFormData({ ime: '', opis: '', sestavine: '', navodila: '', cas_priprave: '', porcije: '4', kategorija: '' });
     };
 
     const jeAdmin = uporabnik !== null && uporabnik.vloga === 'ADMINISTRATOR';
@@ -553,6 +603,22 @@ function App() {
                                 name="cas_priprave"
                                 value={formData.cas_priprave}
                                 onChange={handleChange}
+                                className="form-input narrow-input"
+                            />
+                        </div>
+
+                        {/* US-08-T2: vnos osnovnega števila porcij, shranjenega skupaj z receptom. */}
+                        <div className="input-group">
+                            <label htmlFor="porcije">Osnovno število porcij</label>
+                            <input
+                                id="porcije"
+                                type="number"
+                                name="porcije"
+                                min="1"
+                                step="1"
+                                value={formData.porcije}
+                                onChange={handleChange}
+                                required
                                 className="form-input narrow-input"
                             />
                         </div>
@@ -727,6 +793,23 @@ function App() {
                             <span className="recipe-badge">Všečkov: {odprtRecept.vseckov || 0}</span>
                         </div>
 
+                        {/* US-08-T2: uporabnik spremeni cilj; prikaz sestavin se sproti preračuna. */}
+                        <div className="detail-block servings-control">
+                            <label htmlFor="ciljne-porcije">
+                                Osnovne porcije: {odprtRecept.porcije || 4}. Preračunaj za:
+                            </label>
+                            <input
+                                id="ciljne-porcije"
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={ciljnePorcije}
+                                onChange={(e) => setCiljnePorcije(e.target.value)}
+                                className="form-input narrow-input"
+                                aria-label="Ciljno število porcij"
+                            />
+                        </div>
+
                         {odprtRecept.opis && <p className="recipe-opis">{odprtRecept.opis}</p>}
 
                         {odprtRecept.sestavine && (
@@ -734,8 +817,13 @@ function App() {
                                 <strong>Sestavine:</strong>
                                 {/* vsaka sestavina je svoja točka v seznamu */}
                                 <ul className="ingredient-list">
+                                    {/* US-08-T2: izvirno besedilo ostane nespremenjeno; prilagodi se le prikaz. */}
                                     {razdeliSestavine(odprtRecept.sestavine).map((sestavina, i) => (
-                                        <li key={i}>{sestavina}</li>
+                                        <li key={i}>{prilagodiKolicinoSestavine(
+                                            sestavina,
+                                            odprtRecept.porcije || 4,
+                                            Number(ciljnePorcije)
+                                        )}</li>
                                     ))}
                                 </ul>
                             </div>
