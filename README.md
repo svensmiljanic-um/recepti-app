@@ -51,6 +51,8 @@ Aplikacija je spletna in namenjena objavi besedilnih receptov. Slik, videoposnet
 | **Opis recepta**          | Kratek povzetek jedi, ki uporabniku pomaga oceniti, ali ga recept zanima. |
 | **Sestavina**             | Živilo ali drug element, potreben za pripravo jedi. Pri receptu je naveden skupaj s količino. |
 | **Količina sestavine**    | Mere ali število enot posamezne sestavine, potrebne za pripravo recepta, na primer 200 g ali 2 kosa. |
+| **Porcije**               | Število oseb, za katere so zapisane osnovne količine sestavin v receptu. |
+| **Ciljne porcije**        | Število oseb, za katere uporabnik želi preračunati prikazane količine sestavin. |
 | **Navodila za pripravo**  | Zaporedje korakov, ki uporabnika vodi od priprave sestavin do dokončane jedi. |
 | **Čas priprave**          | Predvideno število minut, potrebnih za pripravo jedi po receptu. |
 | **Gost**                  | Obiskovalec, ki nima uporabniškega računa ali ni prijavljen. Lahko pregleduje in išče recepte, za funkcije, ki zahtevajo prijavo, pa se mora registrirati oziroma prijaviti. |
@@ -68,6 +70,7 @@ Aplikacija je spletna in namenjena objavi besedilnih receptov. Slik, videoposnet
 - [Primeri uporabe](docs/PrimeriUporabe.md)
 - [Uporabniške zgodbe in sprejemni kriteriji (Vaja 6)](docs/user-stories.md)
 - [Uporabniške zgodbe in sprejemni kriteriji (Vaja 8)](docs/user-stories_v2.md)
+- [Scrum načrt in EPIC ocena za US-08 (Vaja 10)](docs/scrum_v1.md)
 ---
 
 ## Razredni diagram
@@ -90,8 +93,11 @@ classDiagram
         -String sestavine
         -String navodila
         -int cas_priprave
+        -Integer porcije
         -String kategorija
         -Integer vseckov
+        +getPorcije() int
+        +setPorcije(porcije) void
         +getVseckov() int
         +setVseckov(vseckov) void
     }
@@ -205,9 +211,9 @@ classDiagram
 **Vloga in namen razredov**
 
 - `BackendApplication` je vstopna točka, ki zažene Spring Boot.
-- `Recepti` je osrednji podatkovni razred (tabela `recepti`). Hrani vsebino recepta, kategorijo in število všečkov.
+- `Recepti` je osrednji podatkovni razred (tabela `recepti`). Hrani vsebino recepta, osnovno število porcij, kategorijo in število všečkov.
 - `ReceptiRepository` bere in shranjuje recepte v podatkovno bazo ter izvaja poizvedbe za iskanje po imenu in sestavinah, za filtriranje po kategoriji in za lestvico najbolj všečkanih receptov.
-- `ReceptiNadzorna` sprejema REST zahteve za branje, iskanje, filtriranje, paginacijo, CRUD in spreminjanje števila všečkov. Dodajanje recepta zahteva prijavo, sicer vrne 401.
+- `ReceptiNadzorna` sprejema REST zahteve za branje, iskanje, filtriranje, paginacijo, CRUD in spreminjanje števila všečkov. Dodajanje recepta zahteva prijavo, sicer vrne 401. Pri dodajanju in urejanju preveri tudi število porcij; neveljavne vrednosti zavrne s statusom 400.
 - `Uporabnik` je entiteta uporabniškega računa (tabela `uporabnik`). Geslo je shranjeno zgoščeno (BCrypt), vloga je `UPORABNIK` ali `ADMINISTRATOR`.
 - `UporabnikRepository` bere in shranjuje uporabnike v bazo.
 - `PrijavaStoritev` ustvarja in hrani seje (žetone v pomnilniku) ter iz glave `Authorization` poišče prijavljenega uporabnika. Uporabljajo jo kontrolerji, ki preverjajo prijavo ali vlogo.
@@ -239,21 +245,23 @@ Aplikacija uporabniku omogoča, da na enem mestu hrani svoje recepte. Zaledje (b
 - registracija, prijava in odjava uporabnikov (gesla so shranjena zgoščena z BCrypt, prijava poteka z žetonom),
 - všečkanje receptov (števec všečkov; obličje si zapomni všečkane recepte v brskalniku),
 - lestvica Top 10 najbolj všečkanih receptov na vrhu strani (recepti z vsaj enim všečkom; klik odpre celoten recept),
+- prilagajanje prikazanih količin sestavin izbranemu številu porcij; izvirne količine recepta ostanejo shranjene,
 - paginacija seznama (obličje zahteva 3 recepte na stran, najnovejši so zgoraj).
 
 ### Podatkovni model
 Tabela `recepti` (ustvari se samodejno ob prvem zagonu zaledja):
 
-| Stolpec        | Tip                    | Opis                                  |
-|----------------|------------------------|---------------------------------------|
+| Stolpec        | Tip                       | Opis                                  |
+|----------------|---------------------------|---------------------------------------|
 | `id`           | `bigint` (primarni ključ) | unikatni identifikator, ga dodeli baza |
-| `ime`          | `varchar(255)`         | naziv jedi                            |
-| `opis`         | `varchar(255)`         | kratek povzetek jedi                  |
-| `sestavine`    | `varchar(2000)`        | seznam sestavin s količinami          |
-| `navodila`     | `varchar(5000)`        | postopek priprave                     |
-| `cas_priprave` | `integer`              | čas priprave v minutah                |
-| `kategorija`   | `varchar(255)`         | kategorija recepta                    |
-| `vseckov`      | `integer`              | število všečkov recepta (privzeto 0)  |
+| `ime`          | `varchar(255)`            | naziv jedi                            |
+| `opis`         | `varchar(255)`            | kratek povzetek jedi                  |
+| `sestavine`    | `varchar(2000)`           | seznam sestavin s količinami          |
+| `navodila`     | `varchar(5000)`           | postopek priprave                     |
+| `cas_priprave` | `integer`                 | čas priprave v minutah                |
+| `porcije`      | `integer`                 | osnovno število porcij; novi recepti privzeto 4, stare vrednosti brez podatka API obravnava kot 4 |
+| `kategorija`   | `varchar(255)`            | kategorija recepta                    |
+| `vseckov`      | `integer`                 | število všečkov recepta (privzeto 0)  |
 
 
 
@@ -286,11 +294,13 @@ Recepti imajo osnovni naslov `http://localhost:8080/api/recepti`:: `http://local
 | `GET`    | `/api/recepti/kategorije` | vrne fiksen seznam kategorij receptov                                                     | 200 |
 | `GET`    | `/api/recepti/top-vseckani` | vrne največ 10 receptov z vsaj enim všečkom, od najbolj všečkanega                       | 200                    |
 | `GET`    | `/api/recepti/{id}`     | vrne en recept                                                                               | 200 / 404              |
-| `POST`   | `/api/recepti`          | doda nov recept (samo prijavljen uporabnik, glava `Authorization`)                                                                              | 200 / 401                    |
-| `PUT`    | `/api/recepti/{id}`     | posodobi obstoječi recept                                                                    | 200 / 404              |
+| `POST`   | `/api/recepti`          | doda nov recept (samo prijavljen uporabnik, glava `Authorization`)                                                                              | 200 / 400 / 401                    |
+| `PUT`    | `/api/recepti/{id}`     | posodobi obstoječi recept                                                                    | 200 / 400 / 404              |
 | `POST`   | `/api/recepti/{id}/vseck` | poveča število všečkov recepta za 1                                                        | 200 / 404              |
 | `DELETE` | `/api/recepti/{id}/vseck` | zmanjša število všečkov recepta za 1 (ne pod 0)                                            | 200 / 404              |
 | `DELETE` | `/api/recepti/{id}`     | izbriše recept                                                                               | 204 / 404              |
+
+Telo zahtev `POST /api/recepti` in `PUT /api/recepti/{id}` sprejme tudi polje `porcije` (pozitivno celo število). Pri neveljavnem številu porcij API vrne HTTP 400. Odgovori z receptom vsebujejo osnovno število porcij.
 
 Interaktivna dokumentacija (Swagger UI) je na `http://localhost:8080/swagger-ui/index.html`.
 
@@ -332,9 +342,13 @@ recepti-app/
 ├── .gitignore
 ├── docs/                                 # diagram in dokumentacija
 │   ├── DPU.png                           # diagram primerov uporabe
+│   ├── planningpoker1.png                # posnetek glasovanja US-08-T1
+│   ├── planningpoker2.png                # posnetek glasovanja US-08-T2
+│   ├── planningpoker3.png                # posnetek glasovanja US-08-T3
 │   ├── PrimeriUporabe.md                 # podrobni opisi primerov uporabe
 │   ├── user-stories.md                   # uporabniške zgodbe in sprejemni kriteriji (Vaja 6)
-│   └── user-stories_v2.md                # uporabniške zgodbe in sprejemni kriteriji (Vaja 8)
+│   ├── user-stories_v2.md                # uporabniške zgodbe in sprejemni kriteriji (Vaja 8)
+│   └── scrum_v1.md                       # Scrum načrt in EPIC ocena za US-08 (Vaja 10)
 ├── postman/                              # zbirka zahtev za Postman
 ├── testiranje/                           # poročilo o testiranju (unit testi)
 │   └── porocilo_testiranja.md
@@ -364,7 +378,9 @@ recepti-app/
 │       └── test/java/recepti/
 │           ├── BackendApplicationTests.java
 │           ├── BrisanjeReceptaTest.java
+│           ├── FiltriranjeReceptovTest.java
 │           ├── KomentarNadzornaTest.java
+│           ├── LestvicaVseckanihReceptovTest.java
 │           ├── PorcijeReceptovTest.java
 │           ├── PrijavaNadzornaTest.java
 │           └── PrijavaStoritevTest.java
@@ -377,10 +393,14 @@ recepti-app/
     ├── vite.config.js
     ├── eslint.config.js
     └── src/
-        ├── main.jsx
-        ├── App.jsx
         ├── App.css
-        └── index.css
+        ├── App.jsx
+        ├── assets/
+        │   ├── hero.png
+        │   ├── react.svg
+        │   └── vite.svg
+        ├── index.css
+        └── main.jsx
 ```
 
 ### Zaledje
