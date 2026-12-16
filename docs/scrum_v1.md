@@ -25,10 +25,10 @@ Na GitHub Project tabli uporabljamo statuse: To Do, Doing in Done.
 
 | Issue | Naloga                                         | Odgovorni član                          | Planning Poker ocena | Povezava |
 |---|------------------------------------------------|-----------------------------------------|---------------------|---|
-| US-08 | Uporabniška zgodba in koordinacija             | Sven Smiljanić, Žak Lipič, Luka Orešnik | [ocena]             | [povezava] |
-| US-08-T1 | Backend: shranjevanje osnovnega števila porcij | Sven Smiljanić                          | [ocena]             | [povezava] |
+| US-08 | Uporabniška zgodba in koordinacija             | Sven Smiljanić, Žak Lipič, Luka Orešnik | [ocena]             | [US-08](https://github.com/svensmiljanic-um/recepti-app/issues/26) |
+| US-08-T1 | Backend: shranjevanje osnovnega števila porcij | Sven Smiljanić                          | [ocena]             | [US-08-T1](https://github.com/svensmiljanic-um/recepti-app/issues/27) |
 | US-08-T2 | Frontend: izbira porcij in preračun sestavin | Žak Lipič | [ocena] | [US-08-T2](https://github.com/svensmiljanic-um/recepti-app/issues/28) |
-| US-08-T3 |  | [ime]                                   | [ocena]             | [povezava] |
+| US-08-T3 | Testiranje: unit testi za število porcij v zaledju | Luka Orešnik | [ocena] | [US-08-T3](https://github.com/svensmiljanic-um/recepti-app/issues/29) |
 
 ### Zapis Planning Pokra
 
@@ -53,6 +53,14 @@ Na GitHub Project tabli uporabljamo statuse: To Do, Doing in Done.
 - Ob spremembi ciljnega števila se preračunane količine prikažejo takoj, brez ponovnega nalaganja strani.
 - Frontend prepozna začetne količine v obliki celega števila, decimalnega števila (tudi z decimalno vejico) ali ulomka. Enote in preostalo besedilo sestavine ohrani; vrstice brez prepoznane količine pusti nespremenjene.
 - Preračun se izvede samo pri prikazu in ne spremeni shranjenega besedila sestavin.
+
+### US-08-T3 – Testiranje: unit testi za število porcij v zaledju (Luka Orešnik)
+
+- Testi so v `backend/src/test/java/recepti/PorcijeReceptovTest.java` in kličejo `ReceptiNadzorna` neposredno; repozitoriji so Mockito ponaredki (`@Mock`), zato testi ne potrebujejo baze.
+- Pozitivni primer: dodajanje recepta z veljavnim številom porcij (6) vrne 200 in shrani vrednost.
+- Negativna primera: število porcij 0 pri dodajanju vrne 400 in se ne shrani; neveljavna vrednost pri posodobitvi vrne 400 in recept ostane nespremenjen.
+- Mejni primer: recept brez shranjenega števila porcij (`null`) se obravnava kot recept za 4 porcije.
+- Tako so preverjeni sprejemni kriteriji 1, 9 in 10.
 
 # EPIC ocena specifikacije
 

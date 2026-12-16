@@ -365,6 +365,7 @@ recepti-app/
 │           ├── BackendApplicationTests.java
 │           ├── BrisanjeReceptaTest.java
 │           ├── KomentarNadzornaTest.java
+│           ├── PorcijeReceptovTest.java
 │           ├── PrijavaNadzornaTest.java
 │           └── PrijavaStoritevTest.java
 └── frontend/                             # obličje (React + Vite)
@@ -637,7 +638,7 @@ Pred pull requestom zaženi tudi teste (`./mvnw test`, glej poglavje [Testiranje
 
 Zaledje ima unit teste (JUnit 5 in Mockito, vključena v `spring-boot-starter-test`). Teste smo dodali v Vaji 8.
 
-- **Testi:** `backend/src/test/java/recepti/`. Poimenovani so po razredu, ki ga testirajo (`PrijavaNadzornaTest`, `PrijavaStoritevTest`, `KomentarNadzornaTest`, `BrisanjeReceptaTest`, ...).
+- **Testi:** `backend/src/test/java/recepti/`. Poimenovani so po razredu, ki ga testirajo (`PrijavaNadzornaTest`, `PrijavaStoritevTest`, `KomentarNadzornaTest`, `BrisanjeReceptaTest`, `PorcijeReceptovTest`, ...).
 - **Poročilo o testiranju:** mapa [`testiranje/`](testiranje/porocilo_testiranja.md) z opisom testov, odgovornostmi članov in analizo uspešnosti.
 - **Zagon:**
 
