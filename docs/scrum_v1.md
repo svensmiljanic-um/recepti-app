@@ -5,19 +5,54 @@ Kot uporabnik želim prilagoditi količine sestavin glede na število porcij, pr
 
 ## Sprejemni kriteriji
 
-1. Ob dodajanju ali urejanju recepta lahko določim osnovno število porcij, ki mora biti celo število, večje od 0.
-2. Ob ogledu recepta vidim osnovno število porcij, za katere so zapisane sestavine.
-3. Ko izberem drugo ciljno število porcij, se količine sestavin preračunajo po formuli:
+Kriteriji so zapisani v obliki **Given / When / Then**, vsak ima svoj identifikator in ga je mogoče preveriti z ročnim ali avtomatskim testom. Količine se preračunajo po formuli `nova količina = osnovna količina × ciljne porcije / osnovne porcije`.
 
-   `preračunana količina = osnovna količina × ciljne porcije / osnovne porcije`
+### US-08-K1: Vnos osnovnega števila porcij
+- **Given:** odprt je obrazec za dodajanje ali urejanje recepta.
+- **When:** vnesem število porcij 6 in shranim recept.
+- **Then:** se recept shrani s 6 porcijami in ob ogledu recepta je kot osnovno število porcij prikazano 6.
 
-4. Preračunane količine se prikažejo brez ponovnega nalaganja strani.
-5. Prepoznajo se količine na začetku vrstice, zapisane kot celo število, decimalno število ali ulomek, na primer `200 g moke`, `1,5 dl mleka` ali `1/2 žličke soli`.
-6. Enota in preostalo besedilo sestavine po preračunu ostaneta ohranjena.
-7. Vrstice brez prepoznane začetne količine ostanejo nespremenjene.
-8. Preračun ne spremeni shranjenih osnovnih sestavin.
-9. Recepti brez shranjenega števila porcij se obravnavajo kot recepti za 4 porcije.
-10. API za neveljavno število porcij vrne HTTP 400.
+### US-08-K2: Privzeto število porcij
+- **Given:** dodajam nov recept in polja za porcije ne spremenim, ali pa odprem star recept, ki ima shranjeno število porcij prazno.
+- **When:** shranim oziroma odprem recept.
+- **Then:** se kot osnovno število porcij uporabi 4.
+
+### US-08-K3: Zavrnitev neveljavnega števila porcij
+- **Given:** odprt je obrazec za dodajanje ali urejanje recepta.
+- **When:** vnesem število porcij 0 ali negativno število in shranim.
+- **Then:** se recept ne shrani, sprememba se ne zapiše v bazo, API pa vrne HTTP 400.
+
+### US-08-K4: Preračun celih in decimalnih količin
+- **Given:** odprt je recept za 4 porcije s sestavinama `200 g moke` in `1,5 dl mleka`.
+- **When:** ciljno število porcij nastavim na 8.
+- **Then:** se prikažeta `400 g moke` in `3 dl mleka`, in to takoj, brez ponovnega nalaganja strani.
+
+### US-08-K5: Preračun ulomkov
+- **Given:** odprt je recept za 4 porcije s sestavino `1/2 žlička soli`.
+- **When:** ciljno število porcij nastavim na 8.
+- **Then:** se prikaže `1 žlička soli`.
+
+### US-08-K6: Ohranitev besedila in sestavin brez količine
+- **Given:** odprt je recept za 4 porcije s sestavinama `200 g moke` in `sol po okusu`.
+- **When:** ciljno število porcij nastavim na 8.
+- **Then:** enota `g` in besedilo `moke` ostaneta ohranjena, vrstica `sol po okusu` pa ostane popolnoma nespremenjena.
+
+### US-08-K7: Preračun ne spremeni shranjenega recepta
+- **Given:** v oknu recepta sem ciljno število porcij spremenil iz 4 na 8.
+- **When:** okno zaprem in recept znova odprem (ali osvežim stran).
+- **Then:** so sestavine spet prikazane v izvirni obliki (`200 g moke`) za osnovno število porcij.
+
+### Pokritost kriterijev z nalogami
+
+| Kriterij | Backend (US-08-T1) | Frontend (US-08-T2) | Testi (US-08-T3) |
+|---|:---:|:---:|:---:|
+| US-08-K1 | ✔ | ✔ | ✔ |
+| US-08-K2 | ✔ | ✔ | ✔ |
+| US-08-K3 | ✔ | ✔ | ✔ |
+| US-08-K4 |  | ✔ |  |
+| US-08-K5 |  | ✔ |  |
+| US-08-K6 |  | ✔ |  |
+| US-08-K7 |  | ✔ |  |
 
 ## GitHub Issues in razdelitev nalog
 
@@ -68,7 +103,7 @@ Končne ocene so vrednosti, dogovorjene in prikazane na karticah v PlanningPoker
 - Pozitivni primer: dodajanje recepta z veljavnim številom porcij (6) vrne 200 in shrani vrednost.
 - Negativna primera: število porcij 0 pri dodajanju vrne 400 in se ne shrani; neveljavna vrednost pri posodobitvi vrne 400 in recept ostane nespremenjen.
 - Mejni primer: recept brez shranjenega števila porcij (`null`) se obravnava kot recept za 4 porcije.
-- Tako so preverjeni sprejemni kriteriji 1, 9 in 10.
+- Tako so preverjeni sprejemni kriteriji US-08-K1, US-08-K2 in US-08-K3.
 
 # EPIC ocena specifikacije
 
@@ -88,11 +123,11 @@ Pri vsakem kriteriju smo izbrali oceno od 1 do 5 in zapisali razlog za našo odl
 | Kriterij | Ocena 1 - 5 | Utemeljitev skupine                                                                                                                                            |
 |---|------------:|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | I1.1 Standardizirana struktura dokumenta | 4 | Dokument ima jasne dele za zgodbo, kriterije, Issues, implementacijo in EPIC. Podobno je README razdeljen na funkcionalnosti, podatkovni model in API.         |
-| I1.2 Stabilni, enolični identifikatorji zahtev | 4 | Zgodba in naloge imajo oznake US-08 ter US-08-T1/T2/T3, kriteriji pa so oštevilčeni. Posamezni kriteriji nimajo svojih ID-jev, zato smo oceno pustili pod 5.   |
+| I1.2 Stabilni, enolični identifikatorji zahtev | 5 | Zgodba, naloge in sprejemni kriteriji imajo stabilne oznake US-08, US-08-T1/T2/T3 in US-08-K1 do K7, ki jih lahko navajamo v Issues, kodi in testih. |
 | I1.3 Izrecna opredelitev predloge in njeno uveljavljanje | 2 | Struktura dokumenta je jasna, vendar v projektu nimamo formalne predloge ali preverjanja, ki bi zagotovilo, da so vsi razdelki vedno izpolnjeni.               |
 | I2.1 Standardizirana terminologija in definicije pojmov | 4 | V specifikaciji ločimo osnovne in ciljne porcije ter zapišemo formulo. Tudi README razloži porcije in količine sestavin.                                       |
 | I2.2 Enotna raba identifikatorjev in zapisa | 4 | Oznake zgodbe, podnalog in povezave do Issues uporabljamo dosledno. Sprejemni kriteriji so zapisani v enotnem oštevilčenem seznamu.                            |
-| I2.3 Povezave med artefakti in sledljivost | 4 | Scrum dokument povezuje zgodbo z Issues #26 – #29, README pa vodi do Scrum dokumenta. Koda označuje frontend nalogo, test pa pokriva porcijsko funkcionalnost. |
+| I2.3 Povezave med artefakti in sledljivost | 4 | Scrum dokument povezuje zgodbo z Issues #26 – #29, tabela pokritosti povezuje kriterije K1–K7 z nalogami, README pa vodi do Scrum dokumenta. Koda označuje frontend nalogo, test pa pokriva porcijsko funkcionalnost. |
 | I2.4 Dosledna organizacijska struktura | 4 | README, Scrum dokument in Issues jasno ločujejo opis izdelka od nalog in izvedbenih podrobnosti.                                                               |
 | I3.1 Strukturirana organizacija dokumenta | 4 | Naslovi, seznami in tabele omogočajo, da hitro najdemo kriterije, naloge in EPIC oceno.                                                                        |
 | I3.2 Kontekst in navigacija med dokumenti | 4 | Iz README-ja je povezava do Scrum dokumenta, v njem pa so neposredne povezave do Issues.                                                                       |
